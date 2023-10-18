@@ -9,18 +9,17 @@
 import Foundation
 import AppTrackingTransparency
 import AdSupport
-import XLForm
 
 class PrivacySettingsViewController: XLFormViewController{
     
-   @objc public var isShowSettingsButton: Bool = false
+    @objc public var isShowSettingsButton: Bool = false
     
     override func viewDidLoad() {
         super.viewDidLoad()
         self.title = NSLocalizedString("_privacy_settings_title_", comment: "")
-
+        
         NotificationCenter.default.addObserver(self, selector: #selector(changeTheming), name: NSNotification.Name(rawValue: NCGlobal.shared.notificationCenterChangeTheming), object: nil)
-
+        
         let nib = UINib(nibName: "CustomSectionHeader", bundle: nil)
         self.tableView.register(nib, forHeaderFooterViewReuseIdentifier: "customSectionHeader")
         isShowSettingsButton = UserDefaults.standard.bool(forKey: "showSettingsButton")
@@ -35,13 +34,9 @@ class PrivacySettingsViewController: XLFormViewController{
         tableView.reloadData()
         initializeForm()
     }
-
     
-
     //MARK: XLForm
-
     func initializeForm() {
-        
         let form : XLFormDescriptor = XLFormDescriptor() as XLFormDescriptor
         form.rowNavigationOptions = XLFormRowNavigationOptions.stopDisableRow
         
@@ -58,15 +53,12 @@ class PrivacySettingsViewController: XLFormViewController{
         section.footerTitle = NSLocalizedString("_privacy_settings_help_text_", comment: "")
         form.addFormSection(section)
         
-        
         //custom cell
         section = XLFormSectionDescriptor.formSection(withTitle: "")
         section.footerTitle = NSLocalizedString("_required_data_collection_help_text_", comment: "")
         form.addFormSection(section)
-
         
         XLFormViewController.cellClassesForRowDescriptorTypes()["RequiredDataCollectionCustomCellType"] = RequiredDataCollectionSwitch.self
-        
         
         row = XLFormRowDescriptor(tag: "ButtonDestinationFolder", rowType: "RequiredDataCollectionCustomCellType", title: "")
         row.cellConfig["requiredDataCollectionSwitchControl.onTintColor"] = NCBrandColor.shared.brand
@@ -82,7 +74,6 @@ class PrivacySettingsViewController: XLFormViewController{
         
         XLFormViewController.cellClassesForRowDescriptorTypes()["AnalysisDataCollectionCustomCellType"] = AnalysisDataCollectionSwitch.self
         
-        
         row = XLFormRowDescriptor(tag: "AnalysisDataCollectionSwitch", rowType: "AnalysisDataCollectionCustomCellType", title: "")
         row.cellConfig["analysisDataCollectionSwitchControl.onTintColor"] = NCBrandColor.shared.brand
         row.cellConfig["cellLabel.textAlignment"] = NSTextAlignment.left.rawValue
@@ -97,12 +88,10 @@ class PrivacySettingsViewController: XLFormViewController{
         
         section.addFormRow(row)
         
-        
         XLFormViewController.cellClassesForRowDescriptorTypes()["SaveSettingsButton"] = SaveSettingsCustomButtonCell.self
         
         section = XLFormSectionDescriptor.formSection(withTitle: "")
         form.addFormSection(section)
-        
         
         row = XLFormRowDescriptor(tag: "SaveSettingsButton", rowType: "SaveSettingsButton", title: "")
         row.cellConfig["backgroundColor"] = UIColor.clear
@@ -111,10 +100,8 @@ class PrivacySettingsViewController: XLFormViewController{
             section.addFormRow(row)
         }
         
-
         self.form = form
     }
-    
     
     override func formRowDescriptorValueHasChanged(_ formRow: XLFormRowDescriptor!, oldValue: Any!, newValue: Any!) {
         super.formRowDescriptorValueHasChanged(formRow, oldValue: oldValue, newValue: newValue)
@@ -142,7 +129,5 @@ class PrivacySettingsViewController: XLFormViewController{
             }
             UserDefaults.standard.set((formRow.value! as AnyObject).boolValue, forKey: "isAnalysisDataCollectionSwitchOn")
         }
-    
     }
-    
 }
