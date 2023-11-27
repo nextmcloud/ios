@@ -21,7 +21,6 @@ class PasswordInputField: XLFormBaseCell,UITextFieldDelegate {
         fileNameInputTextField.delegate = self
         separatorBottom.backgroundColor = NCBrandColor.shared.systemGray4
         self.selectionStyle = .none
-
         fileNameInputTextField.inputAccessoryView = UIToolbar.doneToolbar {
             self.fileNameInputTextField.resignFirstResponder()
         }
