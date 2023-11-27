@@ -25,7 +25,6 @@ class PasswordInputField: XLFormBaseCell,UITextFieldDelegate {
         fileNameInputTextField.inputAccessoryView = UIToolbar.doneToolbar {
             self.fileNameInputTextField.resignFirstResponder()
         }
-
     }
 
     override func setSelected(_ selected: Bool, animated: Bool) {

@@ -58,6 +58,75 @@ class NCShareUserCell: UITableViewCell, NCCellProtocol {
         get { return tableShare?.shareWith }
         set {}
     }
+
+    func setupCellUI(userId: String, session: NCSession.Session, metadata: tableMetadata) {
+        guard let tableShare = tableShare else {
+            return
+        }
+        labelTitle.text = tableShare.shareWithDisplayname.isEmpty ? tableShare.shareWith : tableShare.shareWithDisplayname
+
+        let type = getTypeString(tableShare)
+        if !type.isEmpty {
+            labelTitle.text?.append(" (\(type))")
+        }
+
+        labelTitle.lineBreakMode = .byTruncatingMiddle
+        labelTitle.textColor = NCBrandColor.shared.label
+        contentView.backgroundColor = NCBrandColor.shared.secondarySystemGroupedBackground
+        let permissions = NCPermissions()
+        isUserInteractionEnabled = true
+        switchCanEdit.isHidden = true
+        labelCanEdit.isHidden = true
+        buttonMenu.isHidden = false
+        buttonMenu.accessibilityLabel = NSLocalizedString("_more_", comment: "")
+        imageItem.image = NCShareCommon.getImageShareType(shareType: tableShare.shareType)
+
+        let status = utility.getUserStatus(userIcon: tableShare.userIcon, userStatus: tableShare.userStatus, userMessage: tableShare.userMessage)
+        imageStatus.image = status.onlineStatus
+        self.status.text = status.statusMessage
+
+        switchCanEdit.setOn(permissions.isAnyPermissionToEdit(tableShare.permissions), animated: false)
+
+        if tableShare.uidOwner != userId && tableShare.uidFileOwner != userId {
+            isUserInteractionEnabled = false
+            switchCanEdit.isHidden = true
+            labelCanEdit.isHidden = true
+            buttonMenu.isHidden = true
+        }
+
+        btnQuickStatus.accessibilityHint = NSLocalizedString("_user_sharee_footer_", comment: "")
+        btnQuickStatus.setTitle("", for: .normal)
+        btnQuickStatus.contentHorizontalAlignment = .left
+        btnQuickStatus.isEnabled = true
+        labelQuickStatus.textColor = NCBrandColor.shared.brand
+        imageDownArrow.image = UIImage(named: "downArrow")?.imageColor(NCBrandColor.shared.brand)
+
+        if NCSharePermissions.canEdit(tableShare.permissions, isDirectory: isDirectory) {
+            labelQuickStatus.text = NSLocalizedString("_share_editing_", comment: "")
+        } else if tableShare.permissions == NKShare.Permission.read.rawValue {
+            labelQuickStatus.text = NSLocalizedString("_share_read_only_", comment: "")
+        } else {
+            labelQuickStatus.text = NSLocalizedString("_custom_permissions_", comment: "")
+        }
+
+        stackViewQuickStatus.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openQuickStatus)))
+
+        buttonMenu.menu = nil
+        buttonMenu.showsMenuAsPrimaryAction = true
+        avatarButton.menu = delegate?.tapProfileMenu(with: tableShare)
+    }
+
+    private func getTypeString(_ tableShare: tableShareV2) -> String {
+        switch tableShare.shareType {
+        case NKShare.ShareType.federatedCloud.rawValue:
+            return NSLocalizedString("_remote_", comment: "")
+        case NKShare.ShareType.federatedGroup.rawValue:
+            return NSLocalizedString("_remote_group_", comment: "")
+        case NKShare.ShareType.talkConversation.rawValue:
+            return NSLocalizedString("_conversation_", comment: "")
+        default:
+            return ""
+        }
     }
 
     // MARK: - Lifecycle
