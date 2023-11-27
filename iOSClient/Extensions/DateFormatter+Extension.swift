@@ -12,6 +12,15 @@ extension DateFormatter {
         dateFormatter.dateStyle = .medium
         // Share expiration dates are calendar days kept in UTC, see `Shareable.formattedDateString`.
         dateFormatter.timeZone = .gmt
+        dateFormatter.dateFormat = NCShareAdvancePermission.displayDateFormat
         return dateFormatter
     }()
+}
+
+extension Date {
+   static var tomorrow:  Date { return Date().dayAfter }
+   static var today: Date {return Date()}
+   var dayAfter: Date {
+      return Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+   }
 }
