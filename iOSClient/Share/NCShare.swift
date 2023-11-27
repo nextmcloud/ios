@@ -228,6 +228,8 @@ class NCShare: UIViewController, NCSharePagingContent {
 
     // MARK: - Notification Center
 
+
+
 //    @objc func openShareProfile(_ sender: UITapGestureRecognizer) {
 //        self.showProfileMenu(userId: metadata.ownerId, session: session, sender: sender.view)
 //    }
@@ -344,7 +346,7 @@ class NCShare: UIViewController, NCSharePagingContent {
 //            return emailPred.evaluate(with: email)
 //        }
         guard let searchString = textField.text, !searchString.isEmpty else { return }
-        if searchString.contains("@"), !isValidEmail(searchString) { return }
+        if searchString.contains("@"), !utility.isValidEmail(searchString) { return }
         networking?.getSharees(searchString: searchString)
     }
     
@@ -358,6 +360,7 @@ class NCShare: UIViewController, NCSharePagingContent {
         }
     }
     
+
     func checkEnforcedPassword(shareType: Int, completion: @escaping (String?) -> Void) {
         guard capabilities.fileSharingPubPasswdEnforced,
               shareType == NKShare.ShareType.publicLink.rawValue || shareType == NKShare.ShareType.email.rawValue
@@ -497,7 +500,7 @@ class NCShare: UIViewController, NCSharePagingContent {
     }
 }
 
-// MARK: - NCShareNetworkingDelegate
+    // MARK: - NCShareNetworkingDelegate
 
 extension NCShare: NCShareNetworkingDelegate {
     func readShareCompleted() {
@@ -511,7 +514,10 @@ extension NCShare: NCShareNetworkingDelegate {
     }
 
     func unShareCompleted() {
-        reloadData()
+//        reloadData()
+//        NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterReloadDataSource)
+        NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterReloadDataNCShare)
+        self.reloadData()
     }
 
     func updateShareWithError(idShare: Int) {
@@ -530,15 +536,13 @@ extension NCShare: NCShareNetworkingDelegate {
         let appearance = DropDown.appearance()
 
 //        // Setting up the blur effect
-//        let blurEffect = UIBlurEffect(style: .light) // You can choose .dark, .extraLight, or .light
-//        let blurEffectView = UIVisualEffectView(effect: blurEffect)
-//        blurEffectView.frame = CGRect(x: 0, y: 0, width: 500, height: 20)
+//        // You can choose .dark, .extraLight, or .light
 
         appearance.backgroundColor = .systemBackground
         appearance.cornerRadius = 10
-        appearance.shadowColor = .black
-        appearance.shadowOpacity = 0.2
-        appearance.shadowRadius = 30
+        appearance.shadowColor = UIColor(white: 0.5, alpha: 1)
+        appearance.shadowOpacity = 0.9
+        appearance.shadowRadius = 25
         appearance.animationduration = 0.25
         appearance.textColor = NCBrandColor.shared.label
         appearance.setupMaskedCorners([.layerMaxXMaxYCorner, .layerMinXMaxYCorner])
@@ -596,6 +600,19 @@ extension NCShare: NCShareNetworkingDelegate {
     func downloadLimitSet(to limit: Int, by token: String) {
         database.createDownloadLimit(account: metadata.account, count: 0, limit: limit, token: token)
     }
+    
+    func checkIsCollaboraFile() -> Bool {
+        guard let metadata = metadata else {
+            return false
+        }
+        
+        // EDITORS
+        let editors = utility.isDirectEditing(account: metadata.account, contentType: metadata.contentType)
+        let availableRichDocument = utility.isRichDocument(metadata)
+        
+        // RichDocument: Collabora
+        return (availableRichDocument && editors.count == 0)
+    }
 }
 
 // MARK: - UITableViewDelegate
@@ -637,6 +654,9 @@ extension NCShare: UITableViewDataSource {
             return 1
         case .links:
             return shareLinks.count
+        case .emails:
+            return shareEmails.count
+        }
         case .emails:
             return shareEmails.count
         }
@@ -745,7 +765,6 @@ extension NCShare: UITableViewDataSource {
               let sectionType = ShareSection(rawValue: section) else {
             return nil
         }
-
         switch sectionType {
         case .links:
             let footer = tableView.dequeueReusableHeaderFooterView(withIdentifier: CreateLinkFooterView.reuseIdentifier) as? CreateLinkFooterView
@@ -796,14 +815,37 @@ extension NCShare: CNContactPickerDelegate {
         }
     }
 
-    func showEmailList(arrEmail: [String], sender: Any?) {
-        let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
-
+//    func showEmailList(arrEmail: [String], sender: Any?) {
+//        let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+//        
+//        for email in arrEmail {
+//            alert.addAction(UIAlertAction(title: email, style: .default) { _ in
+//                self.searchField?.text = email
+//                self.networking?.getSharees(searchString: email)
+//            })
+//        }
+//    }
+    
+    func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
+        self.keyboardWillHide(notification: Notification(name: Notification.Name("dismiss")))
+    }
+    
+    func showEmailList(arrEmail: [String]) {
+        var actions = [NCMenuAction]()
         for email in arrEmail {
-            alert.addAction(UIAlertAction(title: email, style: .default) { _ in
-                self.searchField?.text = email
-                self.networking?.getSharees(searchString: email)
-            })
+            actions.append(
+                NCMenuAction(
+                    title: email,
+                    icon: utility.loadImage(named: "email").imageColor(NCBrandColor.shared.brandElement),
+                    selected: false,
+                    on: false,
+                    sender: sender,
+                    action: { _ in
+                        self.textField?.text = email
+                        self.networking?.getSharees(searchString: email)
+                    }
+                )
+            )
         }
 
         alert.addAction(UIAlertAction(title: NSLocalizedString("_cancel_", comment: ""), style: .cancel))

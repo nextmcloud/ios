@@ -38,7 +38,7 @@ class NCFilePermissionEditCell: XLFormBaseCell, UITextFieldDelegate {
     
     @objc func changeTheming() {
         self.backgroundColor = NCBrandColor.shared.secondarySystemGroupedBackground
-        self.titleLabel.textColor = NCBrandColor.shared.iconImageColor
+        self.titleLabel.textColor = NCBrandColor.shared.iconColor
     }
     
     override func configure() {
@@ -159,12 +159,6 @@ class NCFilePermissionEditCell: XLFormBaseCell, UITextFieldDelegate {
     }
     
     @objc func doneDatePicker() {
-//        let dateFormatter = DateFormatter()
-//        dateFormatter.formatterBehavior = .behavior10_4
-//        dateFormatter.dateStyle = .medium
-//        self.expirationDateText = dateFormatter.string(from: datePicker.date as Date)
-//        dateFormatter.dateFormat = "YYYY-MM-dd HH:mm:ss"
-        
         let expiryDateString = DateFormatter.formattedExpiryDate(datePicker.date)
 
         self.expirationDateText = expiryDateString

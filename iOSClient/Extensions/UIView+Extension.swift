@@ -5,6 +5,11 @@
 import Foundation
 import UIKit
 
+enum VerticalLocation: String {
+    case bottom
+    case top
+}
+
 extension UIView {
 
 //    // Source
@@ -149,6 +154,8 @@ extension UIView {
             extensionLabel?.isHidden = false
         }
     }
+
+
 }
 
 extension UIScrollView {

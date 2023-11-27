@@ -30,6 +30,7 @@ class NCShareUserCell: UITableViewCell {//}, NCCellProtocol {
     var avatarButton: NCMenuButton!
     @IBOutlet weak var labelCanEdit: UILabel!
     @IBOutlet weak var switchCanEdit: UISwitch!
+    private var index = IndexPath()
 
     // MARK: - Properties
     private var indexPathInternal = IndexPath()
@@ -56,6 +57,7 @@ class NCShareUserCell: UITableViewCell {//}, NCCellProtocol {
     var fileUser: String? {
         get { return tableShare?.shareWith }
         set {}
+    }
     }
 
     // MARK: - Lifecycle
@@ -230,12 +232,7 @@ class NCSearchUserDropDownCell: DropDownCell {//}, NCCellProtocol {
 //        imageItem.image = NCShareCommon.getImageShareType(shareType: sharee.shareType)
         imageShareeType.image = NCShareCommon.getImageShareType(shareType: sharee.shareType, isDropDown: true)
         let status = utility.getUserStatus(userIcon: sharee.userIcon, userStatus: sharee.userStatus, userMessage: sharee.userMessage)
-
-        if let statusImage = status.statusImage {
-            imageStatus.image = statusImage
-            imageStatus.makeCircularBackground(withColor: .systemBackground)
-        }
-
+        imageStatus.image = status.onlineStatus
         self.status.text = status.statusMessage
         if self.status.text?.count ?? 0 > 0 {
             centerTitleConstraint.constant = -5

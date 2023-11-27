@@ -135,7 +135,6 @@ class NCShareNetworking: NSObject {
                     await showErrorBanner(windowScene: self.windowScene, error: error)
                 }
             }
-
             self.delegate?.shareCompleted()
         }
     }

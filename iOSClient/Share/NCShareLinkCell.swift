@@ -121,12 +121,39 @@ class NCShareLinkCell: UITableViewCell {
         delegate?.tapCopy(with: tableShare, sender: sender)
     }
 
-    @IBAction func touchUpMenu(_ sender: Any) {
+    func setupCellUI() {
+        guard let tableShare = tableShare else {
+            return
+        }
+        contentView.backgroundColor = NCBrandColor.shared.secondarySystemGroupedBackground
+        labelTitle.textColor = NCBrandColor.shared.label
+        
+        if tableShare.permissions == NCGlobal.shared.permissionCreateShare {
+            labelQuickStatus.text = NSLocalizedString("_share_file_drop_", comment: "")
+        } else {
+            // Read Only
+            if CCUtility.isAnyPermission(toEdit: tableShare.permissions) {
+                labelQuickStatus.text = NSLocalizedString("_share_editing_", comment: "")
+            } else {
+                labelQuickStatus.text = NSLocalizedString("_share_read_only_", comment: "")
+            }
+        }
+    }
+    
+    @IBAction func touchUpInsideCopy(_ sender: Any) {
+        delegate?.tapCopy(with: tableShare, sender: sender)
+    }
+    
+    @IBAction func touchUpInsideMenu(_ sender: Any) {
         delegate?.tapMenu(with: tableShare, sender: sender)
     }
 
     @objc func openQuickStatus(_ sender: UITapGestureRecognizer) {
         delegate?.tapQuickStatus(with: tableShare, sender: sender.view ?? sender)
+    }
+    
+    @IBAction func quickStatusClicked(_ sender: UIButton) {
+        delegate?.quickStatus(with: tableShare, sender: sender)
     }
 }
 

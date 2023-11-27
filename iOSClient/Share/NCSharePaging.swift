@@ -35,7 +35,7 @@ class NCSharePaging: UIViewController {
 
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillShow(notification:)), name: UIResponder.keyboardWillShowNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide(notification:)), name: UIResponder.keyboardWillHideNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(applicationDidEnterBackground(notification:)), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(applicationDidEnterBackground(notification:)), name: NSNotification.Name(rawValue: NCGlobal.shared.notificationCenterApplicationDidEnterBackground), object: nil)
 
         // *** MUST BE THE FIRST ONE ***
         pagingViewController.metadata = metadata
@@ -43,8 +43,8 @@ class NCSharePaging: UIViewController {
         pagingViewController.menuBackgroundColor = .systemBackground
         pagingViewController.selectedBackgroundColor = .systemBackground
         pagingViewController.indicatorColor = NCBrandColor.shared.brand
-        pagingViewController.textColor = NCBrandColor.shared.textColor
-        pagingViewController.selectedTextColor = NCBrandColor.shared.brand
+        pagingViewController.textColor = .label
+        pagingViewController.selectedTextColor = .label
 
         // Pagination
         addChild(pagingViewController)
@@ -119,12 +119,17 @@ class NCSharePaging: UIViewController {
     deinit {
         NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardDidShowNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
-        NotificationCenter.default.removeObserver(self, name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
-        self.currentVC?.textField?.resignFirstResponder()
+
+        coordinator.animate(alongsideTransition: nil) { _ in
+            self.pagingViewController.menuItemSize = .fixed(
+                width: self.view.bounds.width / CGFloat(self.pages.count),
+                height: 40)
+            self.currentVC?.textField?.resignFirstResponder()
+        }
     }
 
     // MARK: - NotificationCenter & Keyboard & TextField
@@ -295,14 +300,59 @@ class NCShareHeaderView: UIView {
     @IBOutlet weak var details: UIButton!
     @IBOutlet weak var tagListView: TagListView!
 
+    @IBOutlet weak var fileName: UILabel!
+    @IBOutlet weak var labelSharing: UILabel!
+    @IBOutlet weak var labelSharingInfo: UILabel!
+    @IBOutlet weak var fullWidthImageView: UIImageView!
+    @IBOutlet weak var canShareInfoView: UIView!
+    @IBOutlet weak var sharedByLabel: UILabel!
+    @IBOutlet weak var resharingAllowedLabel: UILabel!
+    @IBOutlet weak var sharedByImageView: UIImageView!
+    @IBOutlet weak var constraintTopSharingLabel: NSLayoutConstraint!
+    let utility = NCUtility()
+
+
     var ocId = ""
 
     override func awakeFromNib() {
         super.awakeFromNib()
         let longGesture = UILongPressGestureRecognizer(target: self, action: #selector(longTap(_:)))
         path.addGestureRecognizer(longGesture)
+        setupUI()
     }
 
+    func setupUI() {
+        labelSharing.text = NSLocalizedString("_sharing_", comment: "")
+        labelSharingInfo.text = NSLocalizedString("_sharing_message_", comment: "")
+        
+        if UIScreen.main.bounds.width < 376 {
+            constraintTopSharingLabel.constant = 15
+        }
+    }
+    
+    func updateCanReshareUI() {
+        let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId)
+        var isCurrentUser = true
+        if let ownerId = metadata?.ownerId, !ownerId.isEmpty {
+            isCurrentUser = NCShareCommon().isCurrentUserIsFileOwner(fileOwnerId: ownerId)
+        }
+        var canReshare: Bool {
+            guard let metadata = metadata else { return true }
+            return ((metadata.sharePermissionsCollaborationServices & NCGlobal.shared.permissionShareShare) != 0)
+        }
+        canShareInfoView.isHidden = isCurrentUser
+        labelSharingInfo.isHidden = !isCurrentUser
+        
+        if !isCurrentUser {
+            sharedByImageView.image = UIImage(named: "cloudUpload")?.image(color: .systemBlue, size: 26)
+            let ownerName = metadata?.ownerDisplayName ?? ""
+            sharedByLabel.text = NSLocalizedString("_shared_with_you_by_", comment: "") + " " + ownerName
+            let resharingAllowedMessage = NSLocalizedString("_share_reshare_allowed_", comment: "") + " " + NSLocalizedString("_sharing_message_", comment: "")
+            let resharingNotAllowedMessage = NSLocalizedString("_share_reshare_not_allowed_", comment: "")
+            resharingAllowedLabel.text = canReshare ? resharingAllowedMessage : resharingNotAllowedMessage
+        }
+    }
+    
     @IBAction func touchUpInsideFavorite(_ sender: UIButton) {
         guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId) else { return }
         Task {

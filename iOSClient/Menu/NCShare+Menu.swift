@@ -45,8 +45,6 @@ extension NCShare {
 
         actions.append(
             NCMenuAction(
-//                title: NSLocalizedString("_details_", comment: ""),
-//                icon: utility.loadImage(named: "pencil", colors: [NCBrandColor.shared.iconImageColor]),
                 title: NSLocalizedString("_advance_permissions_", comment: ""),
                 icon: utility.loadImage(named: "rename", colors: [NCBrandColor.shared.brandElement]),
                 accessibilityIdentifier: "shareMenu/details",
@@ -68,6 +66,7 @@ extension NCShare {
                 }
             )
         )
+
 
         if sendMail {
             actions.append(
@@ -130,7 +129,7 @@ extension NCShare {
                 }
             ),
             NCMenuAction(
-                title: NSLocalizedString("_share_editing_", comment: ""),
+                title: isDirectory ? NSLocalizedString("_share_allow_upload_", comment: "") : NSLocalizedString("_share_editing_", comment: ""),
                 icon: utility.loadImage(named: "pencil", colors: [NCBrandColor.shared.iconImageColor]),
                 selected: hasUploadPermission(tableShare: share),
                 on: false,
@@ -176,6 +175,7 @@ extension NCShare {
                        }
                    ), at: 2)
         }
+
 
         self.presentMenu(with: actions, sender: sender)
     }

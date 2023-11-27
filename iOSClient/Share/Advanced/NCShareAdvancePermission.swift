@@ -49,6 +49,14 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
     
     private weak var headerView: NCShareAdvancePermissionHeader?
 
+    let tableViewBottomInset: CGFloat = 80.0
+    lazy var shareType: Int = {
+        isNewShare ? share.shareType : oldTableShare?.shareType ?? NCShareCommon().SHARE_TYPE_USER
+    }()
+    static let displayDateFormat = "dd. MMM. yyyy"
+    var downloadLimit: DownloadLimit?
+    var permission: Int?
+    
     override func viewDidLoad() {
         super.viewDidLoad()
         self.shareConfig = NCShareConfig(parentMetadata: metadata, share: share)
@@ -91,9 +99,9 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
 
         tableView.estimatedRowHeight = tableView.rowHeight
         tableView.rowHeight = UITableView.automaticDimension
+
         self.setNavigationTitle()
-        self.navigationItem.hidesBackButton = true
-        // disable pull to dimiss
+        // disbale pull to dimiss
         isModalInPresentation = true
 
         self.tableView.reloadData()
@@ -114,19 +122,49 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
         refreshHeaderView()
         setupFooterView()
     }
+    
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        if (UIDevice.current.userInterfaceIdiom == .phone), UIDevice().hasNotch {
+            let isLandscape = UIDevice.current.orientation.isLandscape
+            let tableViewWidth = isLandscape ? view.bounds.width - 80 : view.bounds.width
+            tableView.frame = CGRect(x: isLandscape ? 40 : 0, y: tableView.frame.minY, width: tableViewWidth, height: tableView.bounds.height)
+            tableView.layoutIfNeeded()
+        }
+    }
+    
+    @objc func keyboardWillShow(_ notification:Notification) {
+        if let keyboardSize = (notification.userInfo?[UIResponder.keyboardFrameBeginUserInfoKey] as? NSValue)?.cgRectValue {
+            tableView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: keyboardSize.height + 60, right: 0)
+        }
+    }
+    
+    @objc func keyboardWillHide(_ notification:Notification) {
+        if ((notification.userInfo?[UIResponder.keyboardFrameBeginUserInfoKey] as? NSValue)?.cgRectValue) != nil {
+            tableView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: tableViewBottomInset, right: 0)
+        }
+    }
 
+    @objc func changeTheming() {
+        tableView.backgroundColor = NCBrandColor.shared.secondarySystemGroupedBackground
+        self.view.backgroundColor = NCBrandColor.shared.secondarySystemGroupedBackground
+        self.navigationController?.navigationBar.tintColor = NCBrandColor.shared.customer
+        tableView.reloadData()
+    }
+    
     func setupFooterView() {
         guard let footerView = (Bundle.main.loadNibNamed("NCShareAdvancePermissionFooter", owner: self, options: nil)?.first as? NCShareAdvancePermissionFooter) else { return }
         footerView.setupUI(delegate: self, account: metadata.account)
 
         // tableFooterView can't use auto layout directly
-        let container = UIView(frame: CGRect(x: 0, y: 0, width: view.frame.width, height: 120))
-        container.addSubview(footerView)
-        tableView.tableFooterView = container
+        footerView.frame = CGRect(x: 0, y: 0, width: self.view.frame.size.width, height: 100)
+        self.view.addSubview(footerView)
         footerView.translatesAutoresizingMaskIntoConstraints = false
-        footerView.bottomAnchor.constraint(equalTo: container.bottomAnchor).isActive = true
-        footerView.heightAnchor.constraint(equalTo: container.heightAnchor).isActive = true
-        footerView.widthAnchor.constraint(equalTo: container.widthAnchor).isActive = true
+        footerView.bottomAnchor.constraint(equalTo: view.bottomAnchor).isActive = true
+        footerView.leftAnchor.constraint(equalTo: view.leftAnchor).isActive = true
+        footerView.rightAnchor.constraint(equalTo: view.rightAnchor).isActive = true
+        footerView.heightAnchor.constraint(equalToConstant: 100).isActive = true
+        tableView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: tableViewBottomInset, right: 0)
+        
     }
 
     func setupHeaderView() {
@@ -351,6 +389,31 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
 
         self.refreshHeaderView()
         navigationController?.popViewController(animated: true)
+    }
+    
+    func getDownloadLimit() {
+        NCActivityIndicator.shared.start(backgroundView: view)
+        NMCCommunication.shared.getDownloadLimit(token: oldTableShare?.token ?? "") { [weak self] (downloadLimit: DownloadLimit?, error: String) in
+            DispatchQueue.main.async {
+                NCActivityIndicator.shared.stop()
+                if let downloadLimit = downloadLimit {
+                    self?.downloadLimit = downloadLimit
+                }
+                self?.updateDownloadLimitUI()
+            }
+        }
+    }
+    
+    func setDownloadLimit(deleteLimit: Bool, limit: String) {
+        NMCCommunication.shared.setDownloadLimit(deleteLimit: deleteLimit, limit: limit, token: oldTableShare?.token ?? "") { (success, errorMessage) in
+            print(success)
+        }
+    }
+    
+    func showDownloadLimitError(message: String) {
+        let alertController = UIAlertController(title: "", message: message, preferredStyle: .alert)
+        alertController.addAction(UIAlertAction(title: NSLocalizedString("_ok_", comment: ""), style: .default, handler: { action in }))
+        self.present(alertController, animated: true)
     }
 }
 

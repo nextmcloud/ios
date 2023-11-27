@@ -15,10 +15,10 @@ class NCShareNewUserAddComment: UIViewController, NCShareNavigationTitleSetting 
     @IBOutlet weak var buttonContainerView: UIView!
 
     let contentInsets: CGFloat = 16
-    var onDismiss: (() -> Void)?
-
-    public var share: Shareable!
+    public var share: NCTableShareable!
     public var metadata: tableMetadata!
+    var isNewShare: Bool { share is NCTableShareOptions }
+    var networking: NCShareNetworking?
 
     var isNewShare: Bool { share is NCTableShareOptions }
     var networking: NCShareNetworking?
@@ -46,12 +46,14 @@ class NCShareNewUserAddComment: UIViewController, NCShareNavigationTitleSetting 
 //        NotificationCenter.default.addObserver(self, selector: #selector(adjustForKeyboard), name: UIResponder.keyboardWillHideNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(adjustForKeyboard), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
 
+
         btnCancel.setTitleColor(NCBrandColor.shared.label, for: .normal)
         btnCancel.layer.borderColor = NCBrandColor.shared.label.cgColor
         btnCancel.backgroundColor = .clear
         buttonContainerView.backgroundColor = NCBrandColor.shared.secondarySystemGroupedBackground
         btnSendShare.backgroundColor = NCBrandColor.shared.customer //setBackgroundColor(NCBrandColor.shared.customer, for: .normal)
         btnSendShare.setTitleColor(.white, for: .normal)
+
 
         btnCancel.setTitle(NSLocalizedString("_cancel_", comment: ""), for: .normal)
         btnCancel.layer.cornerRadius = 10
@@ -80,10 +82,11 @@ class NCShareNewUserAddComment: UIViewController, NCShareNavigationTitleSetting 
                 self.navigationController?.popViewController(animated: true)
             }
         }
-
-        noteTextField.inputAccessoryView = toolbar.wrappedSafeAreaContainer
-
-        guard let headerView = (Bundle.main.loadNibNamed("NCShareHeader", owner: self, options: nil)?.first as? NCShareHeader) else { return }
+    }
+    
+    func setupHeader(){
+        guard let headerView = (Bundle.main.loadNibNamed("NCShareAdvancePermissionHeader", owner: self, options: nil)?.first as? NCShareAdvancePermissionHeader) else { return }
+        headerView.ocId = metadata.ocId
         headerContainerView.addSubview(headerView)
         headerView.frame = headerContainerView.frame
         headerView.translatesAutoresizingMaskIntoConstraints = false
@@ -91,14 +94,21 @@ class NCShareNewUserAddComment: UIViewController, NCShareNavigationTitleSetting 
         headerView.bottomAnchor.constraint(equalTo: headerContainerView.bottomAnchor).isActive = true
         headerView.leftAnchor.constraint(equalTo: headerContainerView.leftAnchor).isActive = true
         headerView.rightAnchor.constraint(equalTo: headerContainerView.rightAnchor).isActive = true
-
         headerView.setupUI(with: metadata)
     }
 
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-        share.note = noteTextField.text
-        onDismiss?()
+    @IBAction func cancelClicked(_ sender: Any) {
+        self.navigationController?.popToRootViewController(animated: true)
+    }
+
+    @IBAction func sendShareClicked(_ sender: Any) {
+        share.note = commentTextView.text
+        if isNewShare {
+            networking?.createShare(option: share)
+        } else {
+            networking?.updateShare(option: share)
+        }
+        self.navigationController?.popToRootViewController(animated: true)
     }
 
     @IBAction func cancelClicked(_ sender: Any) {
@@ -126,18 +136,30 @@ class NCShareNewUserAddComment: UIViewController, NCShareNavigationTitleSetting 
     
     @objc func adjustForKeyboard(notification: Notification) {
         guard let keyboardValue = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue,
-              let globalTextViewFrame = noteTextField.superview?.convert(noteTextField.frame, to: nil) else { return }
-
+              let globalTextViewFrame = commentTextView.superview?.convert(commentTextView.frame, to: nil) else { return }
         let keyboardScreenEndFrame = keyboardValue.cgRectValue
         let portionCovoredByLeyboard = globalTextViewFrame.maxY - keyboardScreenEndFrame.minY
 
         if notification.name == UIResponder.keyboardWillHideNotification || portionCovoredByLeyboard < 0 {
-            noteTextField.contentInset = .zero
+            commentTextView.contentInset = .zero
         } else {
-            noteTextField.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: portionCovoredByLeyboard, right: 0)
+            commentTextView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: portionCovoredByLeyboard, right: 0)
         }
+        commentTextView.scrollIndicatorInsets = commentTextView.contentInset
+    }
 
-        noteTextField.scrollIndicatorInsets = noteTextField.contentInset
+    @objc func keyboardWillShow(notification: Notification) {
+        if UIScreen.main.bounds.width <= 375 {
+            if view.frame.origin.y == 0 {
+                self.view.frame.origin.y -= 200
+            }
+        }
+    }
+    
+    @objc func keyboardWillHide(notification: Notification) {
+        if view.frame.origin.y != 0 {
+            self.view.frame.origin.y = 0
+        }
     }
     
     @objc func keyboardWillShow(notification: Notification) {
