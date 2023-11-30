@@ -21,6 +21,11 @@ extension NCSectionFirstHeaderDelegate {
     func tapButtonMore(_ sender: Any) {}
 }
 
+extension NCSectionFirstHeaderDelegate {
+    func tapButtonSwitch(_ sender: Any) {}
+    func tapButtonOrder(_ sender: Any) {}
+}
+
 class NCSectionFirstHeader: UICollectionReusableView, UIGestureRecognizerDelegate {
 
     @IBOutlet weak var buttonSwitch: UIButton!
@@ -136,12 +141,12 @@ class NCSectionFirstHeader: UICollectionReusableView, UIGestureRecognizerDelegat
         buttonTransfer.setImage(nil, for: .normal)
         buttonTransfer.layer.cornerRadius = 6
         buttonTransfer.layer.masksToBounds = true
-        imageButtonTransfer.image = UIImage(systemName: "stop.circle")
+        imageButtonTransfer.image = NCUtility().loadImage(named: "stop.circle")
         imageButtonTransfer.tintColor = .white
         labelTransfer.text = ""
         progressTransfer.progress = 0
-        progressTransfer.tintColor = NCBrandColor.shared.brand
-        progressTransfer.trackTintColor = NCBrandColor.shared.brand.withAlphaComponent(0.2)
+        progressTransfer.tintColor = NCBrandColor.shared.brandElement
+        progressTransfer.trackTintColor = NCBrandColor.shared.brandElement.withAlphaComponent(0.2)
         transferSeparatorBottom.backgroundColor = .separator
         transferSeparatorBottomHeightConstraint.constant = 0.5
     }
@@ -198,9 +203,9 @@ class NCSectionFirstHeader: UICollectionReusableView, UIGestureRecognizerDelegat
             var image: UIImage?
             if let ocId,
                let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId) {
-                image = utility.getImage(ocId: metadata.ocId, etag: metadata.etag, ext: NCGlobal.shared.previewExt256)?.darken()
+                image = utility.getIcon(metadata: metadata)?.darken()
                 if image == nil {
-                    image = UIImage(named: metadata.iconName)
+                    image = utility.loadImage(named: metadata.iconName, useTypeIconFile: true)
                     buttonTransfer.backgroundColor = .lightGray
                 } else {
                     buttonTransfer.backgroundColor = .clear
