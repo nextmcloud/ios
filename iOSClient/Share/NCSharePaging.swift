@@ -338,7 +338,7 @@ class NCShareHeaderView: UIView {
         }
         var canReshare: Bool {
             guard let metadata = metadata else { return true }
-            return ((metadata.sharePermissionsCollaborationServices & NCGlobal.shared.permissionShareShare) != 0)
+            return ((metadata.sharePermissionsCollaborationServices & NCPermissions().permissionShareShare) != 0)
         }
         canShareInfoView.isHidden = isCurrentUser
         labelSharingInfo.isHidden = !isCurrentUser
@@ -358,10 +358,10 @@ class NCShareHeaderView: UIView {
         Task {
             let error = await NCNetworking.shared.setStatusWaitFavorite(metadata)
             if error == .success {
-                if let metadata = NCManageDatabase.shared.getMetadataFromOcId(metadata.ocId) {
-                    await MainActor.run {
-                        self.favorite.setImage(NCUtility().loadImage(named: metadata.favorite ? "star" : "star.fill", colors: [NCBrandColor.shared.yellowFavorite], size: 20), for: .normal)
-                    }
+                guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(metadata.ocId) else { return }
+                await MainActor.run {
+                    self.favorite.setImage(self.utility.loadImage(named: metadata.favorite ? "star.fill" : "star.fill", colors: [metadata.favorite ? NCBrandColor.shared.yellowFavorite : NCBrandColor.shared.textInfo], size: 24), for: .normal)
+                }
                 }
             } else {
                 await MainActor.run {

@@ -122,17 +122,18 @@ class NCShareLinkCell: UITableViewCell {
     }
 
     func setupCellUI() {
+        let permissions = NCPermissions()
         guard let tableShare = tableShare else {
             return
         }
         contentView.backgroundColor = NCBrandColor.shared.secondarySystemGroupedBackground
         labelTitle.textColor = NCBrandColor.shared.label
         
-        if tableShare.permissions == NCGlobal.shared.permissionCreateShare {
+        if tableShare.permissions == permissions.permissionCreateShare {
             labelQuickStatus.text = NSLocalizedString("_share_file_drop_", comment: "")
         } else {
             // Read Only
-            if CCUtility.isAnyPermission(toEdit: tableShare.permissions) {
+            if permissions.isAnyPermissionToEdit(tableShare.permissions) {
                 labelQuickStatus.text = NSLocalizedString("_share_editing_", comment: "")
             } else {
                 labelQuickStatus.text = NSLocalizedString("_share_read_only_", comment: "")

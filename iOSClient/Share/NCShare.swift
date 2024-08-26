@@ -607,8 +607,8 @@ extension NCShare: NCShareNetworkingDelegate {
         }
         
         // EDITORS
-        let editors = utility.isDirectEditing(account: metadata.account, contentType: metadata.contentType)
-        let availableRichDocument = utility.isRichDocument(metadata)
+        let editors = utility.editorsDirectEditing(account: metadata.account, contentType: metadata.contentType)
+        let availableRichDocument = utility.isTypeFileRichDocument(metadata)
         
         // RichDocument: Collabora
         return (availableRichDocument && editors.count == 0)
@@ -743,6 +743,19 @@ extension NCShare: UITableViewDataSource {
             }
             return nil
         }
+        headerView.fileName.text = metadata?.fileNameView
+        headerView.fileName.textColor = NCBrandColor.shared.label
+        if metadata!.favorite {
+            headerView.favorite.setImage(utility.loadImage(named: "star.fill", colors: [NCBrandColor.shared.yellowFavorite], size: 24), for: .normal)
+        } else {
+            headerView.favorite.setImage(utility.loadImage(named: "star.fill", colors: [NCBrandColor.shared.textInfo], size: 24), for: .normal)
+        }
+        headerView.info.text = utilityFileSystem.transformedSize(metadata!.size) + ", " + utility.dateDiff(metadata!.date as Date)
+        return headerView
+        
+    }
+    func tableView(_ tableView: UITableView, estimatedHeightForHeaderInSection section: Int) -> CGFloat {
+        return metadata?.ownerId != appDelegate?.userId ? canReshare ? 400 : 350 : 320
     }
 
     func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {

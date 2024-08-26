@@ -6,6 +6,7 @@ import UIKit
 import NextcloudKit
 //import SVGKit
 import CloudKit
+import XLForm
 
 class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDelegate, NCShareNavigationTitleSetting {
     let database = NCManageDatabase.shared

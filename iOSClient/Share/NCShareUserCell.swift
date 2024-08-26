@@ -232,7 +232,7 @@ class NCSearchUserDropDownCell: DropDownCell {//}, NCCellProtocol {
 //        imageItem.image = NCShareCommon.getImageShareType(shareType: sharee.shareType)
         imageShareeType.image = NCShareCommon.getImageShareType(shareType: sharee.shareType, isDropDown: true)
         let status = utility.getUserStatus(userIcon: sharee.userIcon, userStatus: sharee.userStatus, userMessage: sharee.userMessage)
-        imageStatus.image = status.onlineStatus
+        imageStatus.image = status.statusImage
         self.status.text = status.statusMessage
         if self.status.text?.count ?? 0 > 0 {
             centerTitleConstraint.constant = -5
