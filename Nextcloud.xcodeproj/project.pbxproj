@@ -1,3 +1,4 @@
+
 // !$*UTF8*$!
 {
 	archiveVersion = 1;
@@ -203,8 +204,12 @@
 		C7724CB38D2A7B4B98CA1AFA /* NCLoginServerErrorClassifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE2A4CC67E2712B70FCFC090 /* NCLoginServerErrorClassifierTests.swift */; };
 		C7D2A1F04E6B4A9F8E3D5A11 /* NCMediaDatePickerModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D2A1F04E6B4A9F8E3D5A12 /* NCMediaDatePickerModelTests.swift */; };
 		CB3666201AF7550816B5CD6A /* NCContextMenuComment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8932E90EC4278026D86CCCC9 /* NCContextMenuComment.swift */; };
+		AFCE353927E5DE0500FEA6C2 /* NCShare+Helper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFCE353827E5DE0400FEA6C2 /* NCShare+Helper.swift */; };
+		B5D45E732DA5172900773929 /* AppUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D45E712DA5172900773929 /* AppUpdater.swift */; };
+		C04E2F232A17BB4D001BAD85 /* FilesIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04E2F222A17BB4D001BAD85 /* FilesIntegrationTests.swift */; };
 		CE912E9A105B4B3093D49FFB /* NCCollectionViewDataSourceUpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53C8CA735ABC4AFE9AFA073A /* NCCollectionViewDataSourceUpdateTests.swift */; };
 		D56DFFE5D5014F66A7C9FED0 /* PasscodeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC6C501EF1104A6A8569D9C1 /* PasscodeUITests.swift */; };
+		D575039F27146F93008DC9DC /* String+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A0D1342591FBC5008F8A13 /* String+Extension.swift */; };
 		D5B6AA7827200C7200D49C24 /* NCActivityTableViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B6AA7727200C7200D49C24 /* NCActivityTableViewCell.swift */; };
 		DE4831E27DECD1D32A381E00 /* NCLoginServerErrorClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E0AE8A484BEB1B166E78D2A /* NCLoginServerErrorClassifier.swift */; };
 		EB511D22564B7B9A605E70AE /* NCErrorContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE0CD9A00D74B01055F238E9 /* NCErrorContext.swift */; };
@@ -1523,6 +1528,8 @@
 		B601AA002F10000100C0D3E5 /* NCLogFilesView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NCLogFilesView.swift; sourceTree = "<group>"; };
 		B8A7E003F034DBAF9E3F8388 /* NCAirPlayRoutePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAirPlayRoutePickerView.swift; sourceTree = "<group>"; };
 		BB7697C94BA14450A0867940 /* NCContextMenuProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCContextMenuProfile.swift; sourceTree = "<group>"; };
+		AFCE353827E5DE0400FEA6C2 /* NCShare+Helper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NCShare+Helper.swift"; sourceTree = "<group>"; };
+		B5D45E712DA5172900773929 /* AppUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdater.swift; sourceTree = "<group>"; };
 		BC6C501EF1104A6A8569D9C1 /* PasscodeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasscodeUITests.swift; sourceTree = "<group>"; };
 		BD83FC9730C1000100A00001 /* NCUploadAssetsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCUploadAssetsModelTests.swift; sourceTree = "<group>"; };
 		BFA11D182026111900000001 /* NCFoldSeparator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCFoldSeparator.swift; sourceTree = "<group>"; };
@@ -2551,6 +2558,14 @@
 			path = Advanced;
 			sourceTree = "<group>";
 		};
+		B5D45E722DA5172900773929 /* AppUpdate */ = {
+			isa = PBXGroup;
+			children = (
+				B5D45E712DA5172900773929 /* AppUpdater.swift */,
+			);
+			path = AppUpdate;
+			sourceTree = "<group>";
+		};
 		B6DE60601BB3410D92EB99EC /* Passcode */ = {
 			isa = PBXGroup;
 			children = (
@@ -2559,6 +2574,8 @@
 				F902B24E44354B6D9F329F12 /* NCPasscodeView.swift */,
 			);
 			path = Passcode;
+			sourceTree = "<group>";
+		};
 			sourceTree = "<group>";
 		};
 		C0046CDB2A17B98400D87C9D /* NextcloudUITests */ = {
@@ -3955,6 +3972,7 @@
 				AA517BB42D66149900F8D37C /* .tx */,
 				F7BDC1DD300F4FF800C5D9FA /* Processor */,
 				F7BDC1DE300F502C00C5D9FA /* Refresh */,
+				B5D45E722DA5172900773929 /* AppUpdate */,
 				F702F2CC25EE5B4F008F8E80 /* AppDelegate.swift */,
 				F794E13E2BBC0F70003693D7 /* SceneDelegate.swift */,
 				F7CF067A2E0FF38F0063AD04 /* NCAppStateManager.swift */,
@@ -5344,6 +5362,10 @@
 				F7132C732D085AD200B42D6A /* NCTermOfServiceView.swift in Sources */,
 				F7A08A7C3017441D00470AD3 /* NCMedia+SelectDelegate.swift in Sources */,
 				F70898692EDDB51700EF85BD /* NCSelectOpen+SelectDelegate.swift in Sources */,
+				F7D4BF412CA2E8D800A5E746 /* TOPasscodeViewControllerAnimatedTransitioning.m in Sources */,
+				F7D4BF422CA2E8D800A5E746 /* TOPasscodeSettingsViewController.m in Sources */,
+				B5D45E732DA5172900773929 /* AppUpdater.swift in Sources */,
+				F7D4BF432CA2E8D800A5E746 /* TOPasscodeCircleImage.m in Sources */,
 				F78026102E9CFA3700B63436 /* NCTransfersView.swift in Sources */,
 				F3A0B1F12EC76FE800F10B82 /* NCUserStatusModel.swift in Sources */,
 				F3A0B1F22EC76FE800F10B82 /* NCUserStatusView.swift in Sources */,
