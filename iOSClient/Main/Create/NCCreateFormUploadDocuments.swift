@@ -346,6 +346,7 @@ import XLForm
                 await NCCreateDocument().createDocument(controller: controller, fileNamePath: fileNamePath, fileName: String(describing: fileName), editorId: editorId, creatorId: creatorId, templateId: templateIdentifier, account: session.account)
             }
 
+
         } else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 self.cancel()
@@ -375,6 +376,7 @@ import XLForm
                                                                                                     path: fileNamePath,
                                                                                                     name: "textCreateFile")
                         await NCNetworking.shared.networkingTasks.track(identifier: identifier, task: task)
+
                     }
                 }
                 guard results.error == .success, let url = results.url else {
@@ -404,6 +406,7 @@ import XLForm
                                                                                                     path: fileNamePath,
                                                                                                     name: "CreateRichdocuments")
                         await NCNetworking.shared.networkingTasks.track(identifier: identifier, task: task)
+
                     }
                 }
                 guard results.error == .success, let url = results.url else {
