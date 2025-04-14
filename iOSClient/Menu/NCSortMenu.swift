@@ -49,10 +49,10 @@ class NCSortMenu: NSObject {
 
         if layoutForView.ascending {
             title = NSLocalizedString("_order_by_name_z_a_", comment: "")
-            icon = UIImage(named: "sortFileNameZA")!.image(color: NCBrandColor.shared.iconImageColor, size: 50)
+            icon = UIImage(named: "sortFileNameZA")!.image(color: NCBrandColor.shared.iconColor, size: 50)
         } else {
             title = NSLocalizedString("_order_by_name_a_z_", comment: "")
-            icon = UIImage(named: "sortFileNameAZ")!.image(color: NCBrandColor.shared.iconImageColor, size: 50)
+            icon = UIImage(named: "sortFileNameAZ")!.image(color: NCBrandColor.shared.iconColor, size: 50)
         }
 
         actions.append(
@@ -71,10 +71,10 @@ class NCSortMenu: NSObject {
 
         if layoutForView.ascending {
             title = NSLocalizedString("_order_by_date_more_recent_", comment: "")
-            icon = UIImage(named: "sortDateMoreRecent")!.image(color: NCBrandColor.shared.iconImageColor, size: 50)
+            icon = UIImage(named: "sortDateMoreRecent")!.image(color: NCBrandColor.shared.iconColor, size: 50)
         } else {
             title = NSLocalizedString("_order_by_date_less_recent_", comment: "")
-            icon = UIImage(named: "sortDateLessRecent")!.image(color: NCBrandColor.shared.iconImageColor, size: 50)
+            icon = UIImage(named: "sortDateLessRecent")!.image(color: NCBrandColor.shared.iconColor, size: 50)
         }
 
         actions.append(
@@ -93,10 +93,10 @@ class NCSortMenu: NSObject {
 
         if layoutForView.ascending {
             title = NSLocalizedString("_order_by_size_largest_", comment: "")
-            icon = UIImage(named: "sortLargest")!.image(color: NCBrandColor.shared.iconImageColor, size: 50)
+            icon = UIImage(named: "sortLargest")!.image(color: NCBrandColor.shared.iconColor, size: 50)
         } else {
             title = NSLocalizedString("_order_by_size_smallest_", comment: "")
-            icon = UIImage(named: "sortSmallest")!.image(color: NCBrandColor.shared.iconImageColor, size: 50)
+            icon = UIImage(named: "sortSmallest")!.image(color: NCBrandColor.shared.iconColor, size: 50)
         }
 
         actions.append(
@@ -117,7 +117,7 @@ class NCSortMenu: NSObject {
             actions.append(
                 NCMenuAction(
                     title: NSLocalizedString("_directory_on_top_no_", comment: ""),
-                    icon: UIImage(named: "foldersOnTop")!.image(color: NCBrandColor.shared.iconImageColor, size: 50),
+                    icon: UIImage(named: "foldersOnTop")!.image(color: NCBrandColor.shared.iconColor, size: 50),
                     selected: layoutForView.directoryOnTop,
                     on: layoutForView.directoryOnTop,
                     action: { _ in
@@ -147,6 +147,11 @@ class NCSortMenu: NSObject {
 
         self.sortButton?.setTitle(NSLocalizedString(layoutForView.titleButtonHeader, comment: ""), for: .normal)
         NCManageDatabase.shared.setLayoutForView(layoutForView: layoutForView)
+        NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterChangeLayout,
+                                                    object: nil,
+                                                    userInfo: ["account": self.account,
+                                                               "serverUrl": self.serverUrl,
+                                                               "layoutForView": layoutForView])
         NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterReloadDataSource)
     }
     }
