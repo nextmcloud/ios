@@ -240,6 +240,11 @@ class NCShare: UIViewController, NCSharePagingContent {
         }
     }
 
+    @objc func openShareProfile() {
+        guard let metadata = metadata else { return }
+        self.showProfileMenu(userId: metadata.ownerId, session: session)
+    }
+
     @objc func keyboardWillShow(notification: Notification) {
         if UIDevice.current.userInterfaceIdiom == .phone {
             if UIScreen.main.bounds.width < 374 || UIDevice.current.orientation.isLandscape {
@@ -398,6 +403,18 @@ class NCShare: UIViewController, NCSharePagingContent {
         }
     }
     
+    @objc private func searchSharees() {
+        // https://stackoverflow.com/questions/25471114/how-to-validate-an-e-mail-address-in-swift
+        func isValidEmail(_ email: String) -> Bool {
+
+            let emailRegEx = "[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,64}"
+            let emailPred = NSPredicate(format: "SELF MATCHES %@", emailRegEx)
+            return emailPred.evaluate(with: email)
+        }
+        guard let searchString = textField?.text, !searchString.isEmpty else { return }
+        if searchString.contains("@"), !isValidEmail(searchString) { return }
+        networking?.getSharees(searchString: searchString)
+    }
 
     func checkEnforcedPassword(shareType: Int, completion: @escaping (String?) -> Void) {
         guard capabilities.fileSharingPubPasswdEnforced,
@@ -793,7 +810,7 @@ extension NCShare: UITableViewDataSource {
         
     }
     func tableView(_ tableView: UITableView, estimatedHeightForHeaderInSection section: Int) -> CGFloat {
-        return metadata?.ownerId != appDelegate?.userId ? canReshare ? 400 : 350 : 320
+        return metadata?.ownerId != session?.userId ? canReshare ? 400 : 350 : 320
     }
 
     func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {

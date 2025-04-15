@@ -224,9 +224,9 @@
 		B55AFB5B2FE2936100A1A1A4 /* NCShare+Menu.swift in Sources */ = {isa = PBXBuildFile; fileRef = B55AFB5A2FE2936100A1A1A4 /* NCShare+Menu.swift */; };
 		B5BEBD192E93A5260002C9E5 /* Shareable.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BEBD182E93A5260002C9E5 /* Shareable.swift */; };
 		B5BEBD1E2E93A74C0002C9E5 /* CreateLinkFooterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BEBD1A2E93A74C0002C9E5 /* CreateLinkFooterView.swift */; };
-		B5BEBD1F2E93A74C0002C9E5 /* NCPermissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BEBD1B2E93A74C0002C9E5 /* NCPermissions.swift */; };
+		B5BEBD1F2E93A5260002C9E5 /* NCPermissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BEBD1B2E93A5260002C9E5 /* NCPermissions.swift */; };
 		B5BEBD202E93A74C0002C9E5 /* NCShareEmailLinkHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BEBD1C2E93A74C0002C9E5 /* NCShareEmailLinkHeaderView.swift */; };
-		B5BEBD212E93A74C0002C9E5 /* NoSharesFooterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BEBD1D2E93A74C0002C9E5 /* NoSharesFooterView.swift */; };
+		B5BEBD212E93A5260002C9E5 /* NoSharesFooterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BEBD1D2E93A5260002C9E5 /* NoSharesFooterView.swift */; };
 		B5BEBD222E93A74C0002C9E5 /* CreateLinkFooterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BEBD1A2E93A74C0002C9E5 /* CreateLinkFooterView.swift */; };
 		B5BEBD232E93A74C0002C9E5 /* NCPermissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BEBD1B2E93A74C0002C9E5 /* NCPermissions.swift */; };
 		B5BEBD242E93A74C0002C9E5 /* NCShareEmailLinkHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BEBD1C2E93A74C0002C9E5 /* NCShareEmailLinkHeaderView.swift */; };
@@ -2615,6 +2615,7 @@
 				CA1700013000000000000002 /* NCUploadedAssetsCleanupTests.swift */,
 				AA52EB452D42AC5A0089C348 /* Placeholder.swift */,
 				B5E2E6D32DAE52B500AB2EDD /* SharingTest.swift */,
+				AF8ED1FB2757821000B8DBC4 /* NextcloudUnitTests.swift */,
 			);
 			path = NextcloudUnitTests;
 			sourceTree = "<group>";
@@ -2963,9 +2964,9 @@
 			isa = PBXGroup;
 			children = (
 				B5BEBD1A2E93A74C0002C9E5 /* CreateLinkFooterView.swift */,
-				B5BEBD1B2E93A74C0002C9E5 /* NCPermissions.swift */,
+				B5BEBD1B2E93A5260002C9E5 /* NCPermissions.swift */,
 				B5BEBD1C2E93A74C0002C9E5 /* NCShareEmailLinkHeaderView.swift */,
-				B5BEBD1D2E93A74C0002C9E5 /* NoSharesFooterView.swift */,
+				B5BEBD1D2E93A5260002C9E5 /* NoSharesFooterView.swift */,
 				B5BEBD182E93A5260002C9E5 /* Shareable.swift */,
 				B5E2E6EF2DAE6E3F00AB2EDD /* ShareDownloadLimitNetwork.swift */,
 				B5E2E6EB2DAE66AF00AB2EDD /* NCShareEmailFieldCell.swift */,
@@ -5069,6 +5070,7 @@
 				9BD57E72FC8821BADFAA0184 /* NCClientIdentityPhotoKitTests.swift in Sources */,
 				D3E4CC9954AAD433A5E9A6BC /* NCMediaDownloadBeforePlaybackTests.swift in Sources */,
 				B5E2E6D42DAE52B500AB2EDD /* SharingTest.swift in Sources */,
+				F7817CFE29801A3500FFBC65 /* Data+Extension.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5426,11 +5428,11 @@
 				F7EDBB4B2FA89F6800098C42 /* NCLivePhotoViewerContentView.swift in Sources */,
 				F7CAFE1D2F17A35F00DB35A5 /* NCNetworking+Actor.swift in Sources */,
 				F768822C2C0DD1E7001CF441 /* NCPreferences.swift in Sources */,
-				B5E2E6EE2DAE66AF00AB2EDD /* NCShareEmailFieldCell.swift in Sources */,
 				F768822C2C0DD1E7001CF441 /* NCKeychain.swift in Sources */,
+				B5E2E6EE2DAE66AF00AB2EDD /* NCShareEmailFieldCell.swift in Sources */,
 				F7BFFD282C8846020029A201 /* NCHud.swift in Sources */,
 				F71CD6CA2930D7B1006C95C1 /* NCApplicationHandle.swift in Sources */,
-				F3754A7D2CF87D600009312E /* SetupPasscodeView.swift in Sources */,
+				F3754A7D2CF87D600009312E /* SetupPasscodeView.swift in Sources */, 
 				F73EF7D72B0226080087E6E9 /* NCManageDatabase+Tip.swift in Sources */,
 				F3374A842D64AC31002A38F9 /* AssistantLabelStyle.swift in Sources */,
 				F74BAE172C7E2F4E0028D4FA /* FileProviderDomain.swift in Sources */,

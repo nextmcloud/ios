@@ -40,7 +40,7 @@ class NCShareAdvancePermissionHeader: UIView {
 //                imageView.image = NCUtility().loadImage(named: metadata.iconName, useTypeIconFile: true, account: metadata.account)
                 imageView.image = NCUtility().previewIcon(for: metadata)
             } else {
-                imageView.image = UIImage.init(named: "file")
+                imageView.image = NCImageCache.shared.getImageFile()
             }
         }
 
