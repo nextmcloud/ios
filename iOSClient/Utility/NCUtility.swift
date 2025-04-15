@@ -27,8 +27,6 @@ final class NCUtility: NSObject, Sendable {
         return path.contains("CoreSimulator")
     }
 
-
-
     func isTypeFileRichDocument(_ metadata: tableMetadata) -> Bool {
         let fileExtension = (metadata.fileNameView as NSString).pathExtension
         guard let capabilities = NCNetworking.shared.capabilities[metadata.account],
@@ -104,7 +102,7 @@ final class NCUtility: NSObject, Sendable {
         }
     }
 
-    func isQuickLookDisplayable(metadata: tableMetadata) -> Bool {
+    @objc func isQuickLookDisplayable(metadata: tableMetadata) -> Bool {
         return true
     }
 
@@ -300,12 +298,20 @@ final class NCUtility: NSObject, Sendable {
         return (usedmegabytes, totalmegabytes)
     }
 
-    func getHeightHeaderEmptyData(view: UIView, portraitOffset: CGFloat, landscapeOffset: CGFloat) -> CGFloat {
+//    func removeForbiddenCharacters(_ fileName: String) -> String {
+//        var fileName = fileName
+//        for character in global.forbiddenCharacters {
+//            fileName = fileName.replacingOccurrences(of: character, with: "")
+//        }
+//        return fileName
+//    }
+    
+    func getHeightHeaderEmptyData(view: UIView, portraitOffset: CGFloat, landscapeOffset: CGFloat, isHeaderMenuTransferViewEnabled: Bool = false) -> CGFloat {
         var height: CGFloat = 0
         if UIDevice.current.orientation.isPortrait {
             height = (view.frame.height / 2) - (view.safeAreaInsets.top / 2) + portraitOffset
         } else {
-            height = (view.frame.height / 2) + landscapeOffset
+            height = (view.frame.height / 2) + landscapeOffset + CGFloat(isHeaderMenuTransferViewEnabled ? 35 : 0)
         }
         return height
     }

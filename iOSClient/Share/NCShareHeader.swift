@@ -86,12 +86,11 @@ class NCShareAdvancePermissionHeader: UITableViewHeaderFooterView {
             imageView.isHidden = true
         } else {
             if metadata.directory {
-                imageView.image = UIImage.init(named: "folder")
+                imageView.image = metadata.e2eEncrypted ? NCImageCache.shared.getFolderEncrypted() : NCImageCache.shared.getFolder()
             } else if !metadata.iconName.isEmpty {
-//                imageView.image = NCUtility().loadImage(named: metadata.iconName, useTypeIconFile: true, account: metadata.account)
                 imageView.image = NCUtility().previewIcon(for: metadata)
             } else {
-                imageView.image = UIImage.init(named: "file")
+                imageView.image = NCImageCache.shared.getImageFile()
             }
         }
 
