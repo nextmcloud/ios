@@ -658,8 +658,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     private func showPrivacyProtectionWindow() {
-        guard privacyProtectionWindow == nil,
-              let windowScene = self.window?.windowScene else {
+        guard privacyProtectionWindow == nil else {
+            privacyProtectionWindow?.isHidden = false
+            return
+        }
+        guard let windowScene = self.window?.windowScene else {
             return
         }
 
