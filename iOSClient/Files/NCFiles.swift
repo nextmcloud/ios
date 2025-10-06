@@ -13,7 +13,14 @@ class NCFiles: NCCollectionViewCommon {
         (navigationController as? NCFilesNavigationController)?.personalFilesOnly ?? false
     }
 
+    @IBOutlet weak var plusButton: UIButton!
+
     internal var fileNameBlink: String?
+    internal var fileNameOpen: String?
+    internal var matadatasHash: String = ""
+    internal var semaphoreReloadDataSource = DispatchSemaphore(value: 1)
+    private var timerProcess: Timer?
+
     internal var lastOffsetY: CGFloat = 0
     internal var lastScrollTime: TimeInterval = 0
     internal var accumulatedScrollDown: CGFloat = 0
@@ -62,14 +69,7 @@ class NCFiles: NCCollectionViewCommon {
 
             }
         }
-
-        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { _ in
-            Task {
-                await self.stopSyncMetadata()
-                await self.searchOperationHandle.cancel()
-            }
-        }
-
+        
         if self.serverUrl.isEmpty {
 
             ///
@@ -99,15 +99,15 @@ class NCFiles: NCCollectionViewCommon {
                     self.fileSelect.removeAll()
                     self.layoutForView = self.database.getLayoutForView(account: session.account, key: self.layoutKey, serverUrl: self.serverUrl)
 
-                    if self.isLayoutList {
-                        self.collectionView?.collectionViewLayout = self.listLayout
-                    } else if self.isLayoutGrid {
-                        self.collectionView?.collectionViewLayout = self.gridLayout
-                    } else if self.isLayoutPhoto {
-                        self.collectionView?.collectionViewLayout = self.mediaLayout
-                    }
+                if self.isLayoutList {
+                    self.collectionView?.collectionViewLayout = self.listLayout
+                } else if self.isLayoutGrid {
+                    self.collectionView?.collectionViewLayout = self.gridLayout
+                } else if self.isLayoutPhoto {
+                    self.collectionView?.collectionViewLayout = self.mediaLayout
+                }
 
-                    self.titleCurrentFolder = self.getNavigationTitle()
+                self.titleCurrentFolder = self.getNavigationTitle()
                 ///Magentacloud branding changes hide user account button on left navigation bar
 //                self.setNavigationLeftItems()
 
@@ -144,6 +144,9 @@ class NCFiles: NCCollectionViewCommon {
                 }
             }
         }
+        self.timerProcess = Timer.scheduledTimer(withTimeInterval: 1, repeats: true, block: { _ in
+            self.setNavigationRightItems(enableMenu: false)
+        })
     }
 
     override func getNavigationTitle() -> String {
@@ -161,9 +164,7 @@ class NCFiles: NCCollectionViewCommon {
         super.viewWillAppear(animated)
 
         resetPlusButtonAlpha()
-        Task {
-            await self.reloadDataSource()
-        }
+        reloadDataSource()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -174,27 +175,38 @@ class NCFiles: NCCollectionViewCommon {
 
         if !self.dataSource.isEmpty() {
             blinkCell(fileName: self.fileNameBlink)
+            self.openFile(fileName: self.fileNameOpen)
             fileNameBlink = nil
+            self.fileNameOpen = nil
         }
 
         Task {
             // Plus Menu reload
             await self.mainNavigationController?.menuPlus?.create(session: session)
 
+
+        Task {
+            // Plus Menu reload
+            let capabilities = await database.getCapabilities(account: self.session.account) ?? NKCapabilities.Capabilities()
+            await mainNavigationController?.createPlusMenu(session: self.session, capabilities: capabilities)
             // Server data
             if !isSearchingMode {
                 await getServerData()
             }
         }
+
+        self.showTipAutoUpload()
     }
 
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
 
         Task {
             await stopSyncMetadata()
             await NCNetworking.shared.networkingTasks.cancel(identifier: "\(self.serverUrl)_NCFiles")
         }
+        fileNameBlink = nil
+        fileNameOpen = nil
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -203,12 +215,41 @@ class NCFiles: NCCollectionViewCommon {
         fileNameBlink = nil
     }
 
+    // MARK: - Action
+
+    @IBAction func plusButtonAction(_ sender: UIButton) {
+        resetPlusButtonAlpha()
+        if let controller = UIApplication.shared.firstWindow?.rootViewController as? NCMainTabBarController {
+            let serverUrl = controller.currentServerUrl()
+            if let directory = NCManageDatabase.shared.getTableDirectory(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@", NCSession.shared.getSession(controller: controller).account, serverUrl)) {
+                if !directory.permissions.contains("CK") {
+                    let error = NKError(errorCode: NCGlobal.shared.errorInternalError, errorDescription: "_no_permission_add_file_")
+                    NCContentPresenter().showWarning(error: error)
+                    return
+                }
+            }
+
+            let fileFolderPath = NCUtilityFileSystem().getFileNamePath("", serverUrl: serverUrl, session: NCSession.shared.getSession(controller: controller))
+            let fileFolderName = (serverUrl as NSString).lastPathComponent
+
+            if !FileNameValidator.checkFolderPath(fileFolderPath, account: controller.account) {
+                controller.present(UIAlertController.warning(message: "\(String(format: NSLocalizedString("_file_name_validator_error_reserved_name_", comment: ""), fileFolderName)) \(NSLocalizedString("_please_rename_file_", comment: ""))"), animated: true)
+
+                return
+            }
+
+            self.appDelegate.toggleMenu(controller: controller)
+        }
+        
+    }
+    
+
     // MARK: - DataSource
 
-    override func reloadDataSource() async {
-        guard !isSearchingMode else {
-            await super.reloadDataSource()
-            return
+    override func reloadDataSource() {
+        guard !isSearchingMode
+        else {
+            return super.reloadDataSource()
         }
 
         let predicate: NSPredicate = {
@@ -237,16 +278,13 @@ class NCFiles: NCCollectionViewCommon {
             return
         }
 
+        // Watchdog: this is only a fail safe "dead lock", I don't think the timeout will ever be called but at least nothing gets stuck, if after 5 sec. (which is a long time in this routine), the semaphore is still locked
+        //
+
         if self.semaphoreReloadDataSource.wait(timeout: .now() + 5) == .timedOut {
             self.semaphoreReloadDataSource.signal()
         }
         self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility()
-        self.dataSource = NCCollectionViewDataSource(metadatas: metadatas, layoutForView: layoutForView)
-        await super.reloadDataSource()
-    }
-
-        }
-
         self.metadataFolder = await self.database.getMetadataFolderAsync(session: self.session, serverUrl: self.serverUrl)
         if let tblDirectory = await self.database.getTableDirectoryAsync(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@", self.session.account, self.serverUrl)) {
             self.richWorkspaceText = tblDirectory.richWorkspace
@@ -276,6 +314,7 @@ class NCFiles: NCCollectionViewCommon {
         await super.reloadDataSource()
 
         cachingAsync(metadatas: metadatas)
+
     }
 
     override func getServerData(refresh: Bool = false) async {
@@ -288,9 +327,23 @@ class NCFiles: NCCollectionViewCommon {
 
         await networking.networkingTasks.cancel(identifier: "\(self.serverUrl)_NCFiles")
 
+        Task {
+            await networking.networkingTasks.cancel(identifier: "\(self.serverUrl)_NCFiles")
+        }
         guard !isSearchingMode else {
-            await self.search()
-            return
+            return networkSearch()
+        }
+
+        func downloadMetadata(_ metadata: tableMetadata) -> Bool {
+            let fileSize = utilityFileSystem.fileProviderStorageSize(metadata.ocId, fileNameView: metadata.fileNameView)
+            guard fileSize > 0 else { return false }
+
+            if let localFile = database.getResultsTableLocalFile(predicate: NSPredicate(format: "ocId == %@", metadata.ocId))?.first {
+                if localFile.etag != metadata.etag {
+                    return true
+                }
+            }
+            return false
         }
 
         let resultsReadFolder = await networkReadFolderAsync(serverUrl: self.serverUrl, forced: forced)
@@ -298,21 +351,34 @@ class NCFiles: NCCollectionViewCommon {
             return
         }
 
-        let metadatasForDownload: [tableMetadata] = resultsReadFolder.metadatas ?? self.dataSource.getMetadatas()
-        Task.detached(priority: .utility) {
-            for metadata in metadatasForDownload where !metadata.directory {
-                if await self.downloadMetadata(metadata) {
-                    if let metadata = await self.database.setMetadataSessionInWaitDownloadAsync(ocId: metadata.ocId,
-                                                                                                session: NCNetworking.shared.sessionDownload,
-                                                                                                selector: NCGlobal.shared.selectorDownloadFile,
-                                                                                                sceneIdentifier: self.controller?.sceneIdentifier) {
-                        NCNetworking.shared.download(metadata: metadata)
+        DispatchQueue.global().async {
+            self.networkReadFolder { metadatas, isChanged, error in
+                DispatchQueue.main.async {
+                    self.refreshControl.endRefreshing()
+
+                    if isChanged || self.isNumberOfItemsInAllSectionsNull {
+                        self.reloadDataSource()
+                    }
+                }
+
+                if error == .success {
+                    let metadatas: [tableMetadata] = metadatas ?? self.dataSource.getMetadatas()
+                    for metadata in metadatas where !metadata.directory && downloadMetadata(metadata) {
+                        self.database.setMetadatasSessionInWaitDownload(metadatas: [metadata],
+                                                                        session: NCNetworking.shared.sessionDownload,
+                                                                        selector: NCGlobal.shared.selectorDownloadFile,
+                                                                        sceneIdentifier: self.controller?.sceneIdentifier)
+                        NCNetworking.shared.download(metadata: metadata, withNotificationProgressTask: true)
+                    }
+                    /// Recommendation
+                    if self.isRecommendationActived {
+                        Task.detached {
+                            await NCNetworking.shared.createRecommendations(session: self.session)
+                        }
                     }
                 }
             }
         }
-
-        await self.reloadDataSource()
     }
 
     private func downloadMetadata(_ metadata: tableMetadata) async -> Bool {
@@ -347,13 +413,8 @@ class NCFiles: NCCollectionViewCommon {
             return (nil, resultsReadFile.error, false)
         }
 
-        await self.database.updateDirectoryRichWorkspaceAsync(metadata.richWorkspace, account: account, serverUrl: serverUrl)
+        await self.database.updateDirectoryRichWorkspaceAsync(metadata.richWorkspace, account: resultsReadFile.account, serverUrl: serverUrl)
         let tableDirectory = await self.database.getTableDirectoryAsync(ocId: metadata.ocId)
-
-        // Verify LivePhoto
-        //
-        reloadRequired = await networking.setLivePhoto(account: account)
-        await NCManageDatabase.shared.deleteLivePhotoError()
 
         let shouldSkipUpdate: Bool = (
             !refresh &&
@@ -381,10 +442,9 @@ class NCFiles: NCCollectionViewCommon {
             if self.dataSource.isEmpty() {
                 self.collectionView.reloadData()
             }
-        }
 
-        guard resultsReadFolder.error == .success else {
-            return(nil, resultsReadFolder.error, reloadRequired)
+        guard error == .success else {
+            return (nil, error, false)
         }
 
         if let metadataFolder {
@@ -392,11 +452,11 @@ class NCFiles: NCCollectionViewCommon {
             self.richWorkspaceText = metadataFolder.richWorkspace
         }
 
-        guard e2eEncrypted,
-              let metadatas = resultsReadFolder.metadatas,
-              NCPreferences().isEndToEndEnabled(account: account),
+        guard let metadataFolder,
+              isDirectoryE2EE,
+              NCKeychain().isEndToEndEnabled(account: account),
               await !NCNetworkingE2EE().isInUpload(account: account, serverUrl: serverUrl) else {
-            return(resultsReadFolder.metadatas, resultsReadFolder.error, reloadRequired)
+            return (metadatas, error, true)
         }
 
         //
@@ -438,6 +498,7 @@ class NCFiles: NCCollectionViewCommon {
                 error = await NCNetworkingE2EE().uploadMetadata(serverUrl: serverUrl, updateVersionV1V2: true, account: account)
                 if error != .success {
                     await showErrorBanner(windowScene: windowScene, text: error.errorDescription, errorCode: error.errorCode)
+
                 }
                 NCActivityIndicator.shared.stop()
             }
@@ -471,7 +532,7 @@ class NCFiles: NCCollectionViewCommon {
                 await showErrorBanner(windowScene: windowScene, error: NKError(error: error))
             }
         }
-
+    }
 
         return (metadatas, error, reloadRequired)
     }
@@ -479,6 +540,7 @@ class NCFiles: NCCollectionViewCommon {
     func blinkCell(fileName: String?) {
         if let fileName = fileName, let metadata = database.getMetadata(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@ AND fileName == %@", session.account, self.serverUrl, fileName)) {
             let indexPath = self.dataSource.getIndexPathMetadata(ocId: metadata.ocId)
+
             if let indexPath = indexPath {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     UIView.animate(withDuration: 0.3) {
@@ -547,13 +609,18 @@ class NCFiles: NCCollectionViewCommon {
         return returnError
     }
 
-    func open(metadata: tableMetadata?) async {
-        guard let metadata else {
-            return
+    func openFile(fileName: String?) {
+        if let fileName = fileName, let metadata = database.getMetadata(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@ AND fileName == %@", session.account, self.serverUrl, fileName)) {
+            let indexPath = self.dataSource.getIndexPathMetadata(ocId: metadata.ocId).indexPath
+            if let indexPath = indexPath {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    self.collectionView(self.collectionView, didSelectItemAt: indexPath)
+                }
+            }
         }
         await didSelectMetadata(metadata, withOcIds: false)
     }
-
+    
     override func resetPlusButtonAlpha(animated: Bool = true) {
         accumulatedScrollDown = 0
         let update = {
