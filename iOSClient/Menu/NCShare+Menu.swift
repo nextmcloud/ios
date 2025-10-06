@@ -99,7 +99,7 @@ extension NCShare {
                                 let error = NKError(errorCode: NCGlobal.shared.errorE2EEUploadInProgress, errorDescription: NSLocalizedString("_e2e_in_upload_", comment: ""))
                                 return NCContentPresenter().showInfo(error: error)
                             }
-                            let error = await NCNetworkingE2EE().uploadMetadata(serverUrl: metadata.serverUrlFileName, addUserId: nil, removeUserId: share.shareWith, account: metadata.account)
+                            let error = await NCNetworkingE2EE().uploadMetadata(serverUrl: serverUrl, addUserId: nil, removeUserId: share.shareWith, account: metadata.account)
                             if error != .success {
                                 return NCContentPresenter().showError(error: error)
                             }
@@ -110,33 +110,37 @@ extension NCShare {
             )
         )
 
-        self.presentMenu(with: actions, sender: sender)
+        self.presentMenu(with: actions)
     }
 
-    func toggleQuickPermissionsMenu(isDirectory: Bool, share: tableShare, sender: Any?) {
+    func toggleUserPermissionMenu(isDirectory: Bool, tableShare: tableShare) {
         var actions = [NCMenuAction]()
+        let permissions = NCPermissions()
 
-        actions.append(contentsOf:
-            [NCMenuAction(
+        actions.append(
+            NCMenuAction(
                 title: NSLocalizedString("_share_read_only_", comment: ""),
                 icon: utility.loadImage(named: "eye", colors: [NCBrandColor.shared.iconImageColor]),
                 selected: share.permissions == (NKShare.Permission.read.rawValue + NKShare.Permission.share.rawValue) || share.permissions == NKShare.Permission.read.rawValue,
                 on: false,
-                sender: sender,
                 action: { _ in
-                    let permissions = NCSharePermissions.getPermissionValue(canCreate: false, canEdit: false, canDelete: false, canShare: false, isDirectory: isDirectory)
-                    self.updateSharePermissions(share: share, permissions: permissions)
+                    let canShare = permissions.isPermissionToCanShare(tableShare.permissions)
+                    let permissions = permissions.getPermission(canEdit: false, canCreate: false, canChange: false, canDelete: false, canShare: canShare, isDirectory: isDirectory)
+                    self.updateSharePermissions(share: tableShare, permissions: permissions)
                 }
-            ),
+            )
+        )
+
+        actions.append(
             NCMenuAction(
                 title: isDirectory ? NSLocalizedString("_share_allow_upload_", comment: "") : NSLocalizedString("_share_editing_", comment: ""),
                 icon: utility.loadImage(named: "pencil", colors: [NCBrandColor.shared.iconImageColor]),
                 selected: hasUploadPermission(tableShare: share),
                 on: false,
-                sender: sender,
                 action: { _ in
-                    let permissions = NCSharePermissions.getPermissionValue(canCreate: true, canEdit: true, canDelete: true, canShare: true, isDirectory: isDirectory)
-                    self.updateSharePermissions(share: share, permissions: permissions)
+                    let canShare = permissions.isPermissionToCanShare(tableShare.permissions)
+                    let permissions = permissions.getPermission(canEdit: true, canCreate: true, canChange: true, canDelete: true, canShare: canShare, isDirectory: isDirectory)
+                    self.updateSharePermissions(share: tableShare, permissions: permissions)
                 }
             ),
 //            NCMenuAction(
@@ -175,17 +179,16 @@ extension NCShare {
                        }
                    ), at: 2)
         }
-
-
         self.presentMenu(with: actions, sender: sender)
     }
 
     fileprivate func hasUploadPermission(tableShare: tableShare) -> Bool {
+        let permissions = NCPermissions()
         let uploadPermissions = [
-            NCSharePermissions.permissionMaxFileShare,
-            NCSharePermissions.permissionMaxFolderShare,
-            NCSharePermissions.permissionDefaultFileRemoteShareNoSupportShareOption,
-            NCSharePermissions.permissionDefaultFolderRemoteShareNoSupportShareOption]
+            permissions.permissionMaxFileShare,
+            permissions.permissionMaxFolderShare,
+            permissions.permissionDefaultFileRemoteShareNoSupportShareOption,
+            permissions.permissionDefaultFolderRemoteShareNoSupportShareOption]
         return uploadPermissions.contains(tableShare.permissions)
     }
 
@@ -199,11 +202,8 @@ extension NCShare {
             if let model = try database.getDownloadLimit(byAccount: metadata.account, shareToken: updatedShare.token) {
                 downloadLimit = .limited(limit: model.limit, count: model.count)
             }
-            if let model = try database.getDownloadLimit(byAccount: metadata.account, shareToken: updatedShare.token) {
-                downloadLimit = .limited(limit: model.limit, count: model.count)
-            }
         } catch {
-            nkLog(error: "Failed to get download limit from database!")
+            NextcloudKit.shared.nkCommonInstance.writeLog("[ERROR] Failed to get download limit from database!")
             return
         }
 

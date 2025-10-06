@@ -66,7 +66,7 @@ class NMCCommunication: NSObject, XMLParserDelegate {
     }
 
     func setDownloadLimit(deleteLimit: Bool, limit: String, token: String, completion: @escaping (_ success: Bool, _ errorDescription: String) -> Void)  {
-        let baseUrl = appDelegate?.urlBase ?? ""         //NCBrandOptions.shared.loginBaseUrl
+        let baseUrl = session.urlBase         //NCBrandOptions.shared.loginBaseUrl
         let endPoint = "/ocs/v2.php/apps/files_downloadlimit/\(token)/limit"
         let path = baseUrl+endPoint
         do {
@@ -144,7 +144,7 @@ class NMCCommunication: NSObject, XMLParserDelegate {
     }
 }
 
-struct DownloadLimit: Codable {
-    var limit: Int?
-    var count: Int?
-}
+//struct DownloadLimit: Codable {
+//    var limit: Int?
+//    var count: Int?
+//}

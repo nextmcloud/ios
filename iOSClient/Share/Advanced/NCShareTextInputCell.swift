@@ -67,12 +67,10 @@ class NCShareTextInputCell: XLFormBaseCell, UITextFieldDelegate {
         rowDescriptor.value = cellTextField.text
     }
 
-
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         self.formViewController()?.textFieldShouldReturn(textField)
         return true
     }
-
 
     func textFieldShouldClear(_ textField: UITextField) -> Bool {
         self.formViewController()?.textFieldShouldClear(textField)
@@ -116,6 +114,7 @@ class NCShareTextInputCell: XLFormBaseCell, UITextFieldDelegate {
 
         self.expirationDateText = expiryDateString
         self.expirationDate = datePicker.date as NSDate
+
         self.cellTextField.text = self.expirationDateText
         self.rowDescriptor.value = self.expirationDate
         self.cellTextField.endEditing(true)

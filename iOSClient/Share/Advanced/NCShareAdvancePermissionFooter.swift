@@ -35,6 +35,7 @@ class NCShareAdvancePermissionFooter: UIView {
         buttonNext.backgroundColor = NCBrandColor.shared.getElement(account: account)
         buttonNext.addTarget(self, action: #selector(nextClicked(_:)), for: .touchUpInside)
 
+
         addShadow(location: .top)
         layer.cornerRadius = 10
         layer.masksToBounds = true
@@ -48,11 +49,11 @@ class NCShareAdvancePermissionFooter: UIView {
         buttonNext.layer.masksToBounds = true
     }
 
-    @objc func cancelClicked(_ sender: Any?) {
+    @objc func cancelClicked() {
         delegate?.dismissShareAdvanceView(shouldSave: false)
     }
 
-    @objc func nextClicked(_ sender: Any?) {
+    @objc func nextClicked() {
         delegate?.dismissShareAdvanceView(shouldSave: true)
     }
 }

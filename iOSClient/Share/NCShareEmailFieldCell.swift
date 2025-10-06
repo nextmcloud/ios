@@ -85,6 +85,8 @@ class NCShareEmailFieldCell: UITableViewCell {
             btnContact.setImage(image, for: .normal)
         }
         btnContact.tintColor = NCBrandColor.shared.label
+        let contactImage = NCUtility().loadImage(named: "contact").image(color: NCBrandColor.shared.label, size: 24)
+        btnContact.setImage(contactImage, for: .normal)
     }
 
     private func configureLabels() {

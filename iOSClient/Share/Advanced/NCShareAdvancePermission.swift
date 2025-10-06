@@ -55,8 +55,14 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
         isNewShare ? share.shareType : oldTableShare?.shareType ?? NCShareCommon().SHARE_TYPE_USER
     }()
     static let displayDateFormat = "dd. MMM. yyyy"
-    var downloadLimit: DownloadLimit?
     var permission: Int?
+    
+    ///
+    /// Default value for limits as possibly provided by the server capabilities.
+    ///
+    var defaultLimit: Int {
+        NCCapabilities.shared.getCapabilities(account: metadata.account).capabilityFileSharingDownloadLimitDefaultLimit
+    }
     
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -93,7 +99,7 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
                         self.downloadLimit = .limited(limit: limit.limit, count: limit.count)
                     }
                 } catch {
-                    nkLog(error: "There was an error while fetching the download limit for share with token \(persistedShare.token)!")
+                    nkLog(error: "There was an error while fetching the download limit for share with token \\(persistedShare.token)!")
                 }
             }
         }
@@ -114,6 +120,11 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
         // Ensure header and cells reflect latest favorite/share state when returning to this screen
         self.refreshHeaderView()
         self.tableView.reloadData()
+        self.tableView.separatorStyle = UITableViewCell.SeparatorStyle.none
+        changeTheming()
+        NotificationCenter.default.addObserver(self, selector: #selector(changeTheming), name: NSNotification.Name(rawValue: NCGlobal.shared.notificationCenterChangeTheming), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillShow(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
     }
 
     override func viewWillLayoutSubviews() {
@@ -124,6 +135,17 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
         setupFooterView()
     }
     
+//    override func viewWillLayoutSubviews() {
+//        super.viewWillLayoutSubviews()
+//
+//        if tableView.tableHeaderView == nil {
+//            setupHeaderView()
+//        }
+//        if tableView.tableFooterView == nil {
+//            setupFooterView()
+//        }
+//    }
+
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         if (UIDevice.current.userInterfaceIdiom == .phone), UIDevice().hasNotch {
             let isLandscape = UIDevice.current.orientation.isLandscape
@@ -132,16 +154,34 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
             tableView.layoutIfNeeded()
         }
     }
-    
-    @objc func keyboardWillShow(_ notification:Notification) {
-        if let keyboardSize = (notification.userInfo?[UIResponder.keyboardFrameBeginUserInfoKey] as? NSValue)?.cgRectValue {
-            tableView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: keyboardSize.height + 60, right: 0)
+
+    @objc func keyboardWillShow(_ notification: Notification) {
+        guard let userInfo = notification.userInfo else { return }
+        
+        // Use the end frame for the keyboard
+        if let keyboardFrame = (userInfo[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue {
+            
+            // Adjust the content inset of the table view
+            let keyboardHeight = keyboardFrame.height
+            let extraPadding: CGFloat = 60
+            
+            // Animate the content inset change to match the keyboard's animation
+            UIView.animate(withDuration: 0.3, animations: {
+                self.tableView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: keyboardHeight + extraPadding, right: 0)
+                self.tableView.scrollIndicatorInsets = self.tableView.contentInset
+            })
         }
     }
-    
-    @objc func keyboardWillHide(_ notification:Notification) {
-        if ((notification.userInfo?[UIResponder.keyboardFrameBeginUserInfoKey] as? NSValue)?.cgRectValue) != nil {
-            tableView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: tableViewBottomInset, right: 0)
+
+    @objc func keyboardWillHide(_ notification: Notification) {
+        guard let userInfo = notification.userInfo else { return }
+        
+        // Reset the content inset when the keyboard is hidden
+        if let _ = (userInfo[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue) {
+            UIView.animate(withDuration: 0.3, animations: {
+                self.tableView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: self.tableViewBottomInset, right: 0)
+                self.tableView.scrollIndicatorInsets = self.tableView.contentInset
+            })
         }
     }
 
@@ -198,7 +238,7 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
         }
     }
 
-    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         if section == 0 {
             return NSLocalizedString("_custom_permissions_", comment: "")
         } else if section == 1 {
@@ -242,9 +282,6 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
         tableView.deselectRow(at: indexPath, animated: true)
         guard let cellConfig = shareConfig.config(for: indexPath) else { return }
         guard let cellConfig = cellConfig as? NCAdvancedPermission else {
-            cellConfig.didSelect(for: share)
-            tableView.reloadData()
-            self.refreshHeaderView()
             return
         }
 
@@ -392,23 +429,43 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
         navigationController?.popViewController(animated: true)
     }
     
-    func getDownloadLimit() {
+    func getDownloadLimit() async {
         NCActivityIndicator.shared.start(backgroundView: view)
-        NMCCommunication.shared.getDownloadLimit(token: oldTableShare?.token ?? "") { [weak self] (downloadLimit: DownloadLimit?, error: String) in
-            DispatchQueue.main.async {
-                NCActivityIndicator.shared.stop()
-                if let downloadLimit = downloadLimit {
-                    self?.downloadLimit = downloadLimit
+
+        do {
+            // First, try to fetch download limits from the server.
+            try await networking?.readDownloadLimits(account: metadata.account, tokens: [oldTableShare?.token ?? ""])
+            NCActivityIndicator.shared.stop() // Stop the activity indicator
+
+            if !isNewShare, let persistedShare = share as? tableShare {
+                // If not a new share and share exists, fetch the limit for that persisted share
+                do {
+                    if let limit = try database.getDownloadLimit(byAccount: metadata.account, shareToken: persistedShare.token) {
+                        DispatchQueue.main.async {
+                            NCActivityIndicator.shared.stop() // Stop the activity indicator
+                            self.downloadLimit = .limited(limit: limit.limit, count: limit.count)
+                            self.updateDownloadLimitUI()
+                        }
+                    }
+                } catch {
+                    // Handle the error for the persisted share token lookup
+                    DispatchQueue.main.async {
+                        NextcloudKit.shared.nkCommonInstance.writeLog("[ERROR] Error fetching the download limit for share with token \(persistedShare.token).")
+                        NCActivityIndicator.shared.stop() // Stop the activity indicator
+                    }
                 }
-                self?.updateDownloadLimitUI()
+            }
+        } catch {
+            // Handle error for fetching download limits from the server
+            DispatchQueue.main.async {
+                print("Error fetching download limit: \(error)")
+                NCActivityIndicator.shared.stop() // Stop the activity indicator
             }
         }
     }
-    
+
     func setDownloadLimit(deleteLimit: Bool, limit: String) {
-        NMCCommunication.shared.setDownloadLimit(deleteLimit: deleteLimit, limit: limit, token: oldTableShare?.token ?? "") { (success, errorMessage) in
-            print(success)
-        }
+        networking?.setShareDownloadLimit(Int(limit) ?? 0, token: oldTableShare?.token ?? "")
     }
     
     func showDownloadLimitError(message: String) {
@@ -427,3 +484,8 @@ extension NCShareAdvancePermission: NCShareDownloadLimitTableViewControllerDeleg
     }
 }
 
+extension Date {
+    static var dayNextYear: Date {
+        return Calendar.current.date(byAdding: .year, value: 1, to: Date())!
+    }
+}

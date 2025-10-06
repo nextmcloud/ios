@@ -34,11 +34,13 @@ class NCShare: UIViewController, NCSharePagingContent {
     public var height: CGFloat = 0
     var controller: NCMainTabBarController?
 
+    public var metadata: tableMetadata!
+    public var sharingEnabled = true
+    public var height: CGFloat = 0
+    let shareCommon = NCShareCommon()
     let utilityFileSystem = NCUtilityFileSystem()
     let utility = NCUtility()
     let database = NCManageDatabase.shared
-
-    var shareLinksCount = 0
 
     var canReshare: Bool {
         guard let metadata = metadata else { return true }
@@ -50,8 +52,6 @@ class NCShare: UIViewController, NCSharePagingContent {
     }
 
     var shares: (firstShareLink: tableShare?, share: [tableShare]?) = (nil, nil)
-
-    var capabilities = NKCapabilities.Capabilities()
 
     private var dropDown = DropDown()
     private var avatarButton: NCMenuButton!
@@ -131,6 +131,8 @@ class NCShare: UIViewController, NCSharePagingContent {
 //            reloadData()
 
             networking = NCShareNetworking(metadata: metadata, view: self.view, delegate: self, session: session, controller: controller)
+//            networking = NCShareNetworking(metadata: metadata, view: self.view, delegate: self, session: session)
+        if sharingEnabled {
             let isVisible = (self.navigationController?.topViewController as? NCSharePaging)?.page == .sharing
             networking?.readShare(showLoadingIndicator: isVisible)
 //            searchField.searchTextField.font = .systemFont(ofSize: 14)
@@ -287,36 +289,46 @@ class NCShare: UIViewController, NCSharePagingContent {
         textField?.layer.borderColor = NCBrandColor.shared.label.cgColor
     }
     
+    private func scrollToTopIfNeeded() {
+        if tableView.numberOfSections > 0 && tableView.numberOfRows(inSection: 0) > 0 {
+            self.tableView.scrollToRow(at: IndexPath(row: 0, section: 0), at: .top, animated: false)
+        }
+    }
+
     @objc func keyboardWillShow(notification: Notification) {
         if UIDevice.current.userInterfaceIdiom == .phone {
-           if (UIScreen.main.bounds.width < 374 || UIDevice.current.orientation.isLandscape) {
+            if UIScreen.main.bounds.width < 374 || UIDevice.current.orientation.isLandscape {
                 if let keyboardSize = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue {
                     if view.frame.origin.y == 0 {
-                        self.tableView.scrollToRow(at: IndexPath(row: 0, section: 0), at: .top, animated: false)
+                        scrollToTopIfNeeded()
                         self.view.frame.origin.y -= keyboardSize.height
                     }
                 }
             } else if UIScreen.main.bounds.height < 850 {
                 if view.frame.origin.y == 0 {
-                    self.tableView.scrollToRow(at: IndexPath(row: 0, section: 0), at: .top, animated: false)
+                    scrollToTopIfNeeded()
                     self.view.frame.origin.y -= 70
                 }
             } else {
                 if view.frame.origin.y == 0 {
-                    self.tableView.scrollToRow(at: IndexPath(row: 0, section: 0), at: .top, animated: false)
+                    scrollToTopIfNeeded()
                     self.view.frame.origin.y -= 40
                 }
             }
         }
-        
+
         if UIDevice.current.userInterfaceIdiom == .pad, UIDevice.current.orientation.isLandscape {
             if view.frame.origin.y == 0 {
-                self.tableView.scrollToRow(at: IndexPath(row: 0, section: 0), at: .top, animated: false)
+                if tableView.numberOfSections > 0 && tableView.numberOfRows(inSection: 0) > 0 {
+                    self.tableView.scrollToRow(at: IndexPath(row: 0, section: 0), at: .top, animated: false)
+                }
                 self.view.frame.origin.y -= 230
             }
         }
+
         textField?.layer.borderColor = NCBrandColor.shared.brand.cgColor
     }
+
     
     @objc func keyboardWillHide(notification: Notification) {
         if view.frame.origin.y != 0 {
@@ -360,7 +372,7 @@ class NCShare: UIViewController, NCSharePagingContent {
         shares.share = allShares
 
         for item in allShares {
-            if item.shareType == NCShareCommon.shareTypeLink {
+            if item.shareType == NCShareCommon.shareTypeLink.rawValue {
                 shareLinks.append(item)
             } else {
                 shareEmails.append(item)
@@ -378,6 +390,7 @@ class NCShare: UIViewController, NCSharePagingContent {
         }
     }
 
+
     // MARK: - IBAction
 
     @IBAction func searchFieldDidEndOnExit(textField: UITextField) {
@@ -389,7 +402,7 @@ class NCShare: UIViewController, NCSharePagingContent {
 //            return emailPred.evaluate(with: email)
 //        }
         guard let searchString = textField.text, !searchString.isEmpty else { return }
-        if searchString.contains("@"), !utility.isValidEmail(searchString) { return }
+        if searchString.contains("@"), !utility.validateEmail(searchString) { return }
         networking?.getSharees(searchString: searchString)
     }
     
@@ -467,6 +480,12 @@ class NCShare: UIViewController, NCSharePagingContent {
         } else {
             networking?.createShareLink(password: "")
         }
+        guard let sharees else {
+            return
+        }
+
+        // close keyboard
+//        self.view.endEditing(true)
     }
 
     func presentQuickStatusActionSheet(for share: tableShare, sender: Any?) {
@@ -560,32 +579,39 @@ class NCShare: UIViewController, NCSharePagingContent {
 extension NCShare: NCShareNetworkingDelegate {
     func readShareCompleted() {
         NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterReloadDataNCShare)
-        reloadData()
+//        self.reloadData()
     }
 
     func shareCompleted() {
-        NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterReloadDataNCShare)
-        reloadData()
+//        NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterReloadDataNCShare)
+//        self.reloadData()
+        // Allow DB async save to finish before reload
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            self.reloadData()
+        }
     }
 
     func unShareCompleted() {
-//        reloadData()
-//        NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterReloadDataSource)
-        NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterReloadDataNCShare)
+//        NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterReloadDataNCShare)
+        // Same buffer for consistency
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            self.reloadData()
+        }
+    }
+//    func unShareCompleted() {
+//        DispatchQueue.main.async {
+//            self.reloadData()
+//        }
+//    }
+
+    func updateShareWithError(idShare: Int) {
         self.reloadData()
     }
 
-    func updateShareWithError(idShare: Int) {
-        reloadData()
-    }
-
     func getSharees(sharees: [NKSharee]?) {
-        guard let sharees else {
-            return
-        }
-
-        // close keyboard
-//        self.view.endEditing(true)
+            if sharee.shareWith == account?.user { continue } // do not show your own account
+            if let shares = existingShares.share, shares.contains(where: {$0.shareWith == sharee.shareWith}) { continue } // do not show already existing sharees
+            if metadata.ownerDisplayName == sharee.shareWith { continue } // do not show owner of the share
 
         dropDown = DropDown()
         let appearance = DropDown.appearance()
@@ -602,18 +628,12 @@ extension NCShare: NCShareNetworkingDelegate {
         appearance.textColor = NCBrandColor.shared.label
         appearance.setupMaskedCorners([.layerMaxXMaxYCorner, .layerMinXMaxYCorner])
 
-        let account = NCManageDatabase.shared.getTableAccount(account: metadata.account)
-        let existingShares = NCManageDatabase.shared.getTableShares(metadata: metadata)
-
         for sharee in sharees {
-            if sharee.shareWith == account?.user { continue } // do not show your own account
-            if let shares = existingShares.share, shares.contains(where: {$0.shareWith == sharee.shareWith}) { continue } // do not show already existing sharees
-            if metadata.ownerDisplayName == sharee.shareWith { continue } // do not show owner of the share
+            return UITableView.automaticDimension
             var label = sharee.label
             if sharee.shareType == NKShare.ShareType.team.rawValue {
                 label += " (\(sharee.circleInfo), \(sharee.circleOwner))"
             }
-
             dropDown.dataSource.append(label)
         }
 
@@ -682,7 +702,6 @@ extension NCShare: UITableViewDelegate {
             return 210
 
         case .linkByEmail:
-            return UITableView.automaticDimension
 
         case .links, .emails:
             return 60
@@ -700,6 +719,9 @@ extension NCShare: UITableViewDataSource {
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        case .emails:
+            return shareEmails.count
+        }
         guard let sectionType = ShareSection(rawValue: section) else { return 0 }
 
         switch sectionType {
@@ -709,9 +731,6 @@ extension NCShare: UITableViewDataSource {
             return 1
         case .links:
             return shareLinks.count
-        case .emails:
-            return shareEmails.count
-        }
         case .emails:
             return shareEmails.count
         }
@@ -731,6 +750,10 @@ extension NCShare: UITableViewDataSource {
             cell.searchField.addTarget(self, action: #selector(searchFieldDidChange(textField:)), for: .editingChanged)
             cell.btnContact.addTarget(self, action: #selector(selectContactClicked(_:)), for: .touchUpInside)
             cell.setupCell(with: metadata)
+            let headerView = tableView.dequeueReusableHeaderFooterView(withIdentifier: NCShareAdvancePermissionHeader.reuseIdentifier) as? NCShareAdvancePermissionHeader
+            headerView?.ocId = metadata.ocId
+            headerView?.shares = self.shares
+            headerView?.setupUI(with: metadata, linkCount: shareLinks.count, emailCount: shareEmails.count)
             return cell
 
         case .links:
@@ -773,10 +796,8 @@ extension NCShare: UITableViewDataSource {
 
         switch sectionType {
         case .header:
-            let headerView = tableView.dequeueReusableHeaderFooterView(withIdentifier: NCShareAdvancePermissionHeader.reuseIdentifier) as? NCShareAdvancePermissionHeader
-            headerView?.ocId = metadata.ocId
-            headerView?.shares = self.shares
-            headerView?.setupUI(with: metadata, linkCount: shareLinks.count, emailCount: shareEmails.count)
+                let headerView = tableView.dequeueReusableHeaderFooterView(withIdentifier: "NCShareEmailLinkHeaderView") as? NCShareEmailLinkHeaderView
+                headerView?.configure(text: NSLocalizedString("_share_copy_link_", comment: "123"))
             return headerView
 
         case .linkByEmail:
@@ -785,19 +806,13 @@ extension NCShare: UITableViewDataSource {
         case .links:
             if isCurrentUser || canReshare {
                 let headerView = tableView.dequeueReusableHeaderFooterView(withIdentifier: "NCShareEmailLinkHeaderView") as? NCShareEmailLinkHeaderView
-                headerView?.configure(text: NSLocalizedString("_share_copy_link_", comment: "123"))
+                headerView?.configure(text: NSLocalizedString("_share_shared_with_", comment: ""))
                 return headerView
             }
             return nil
 
         case .emails:
             if (isCurrentUser || canReshare) && numberOfRows(in: section) > 0 {
-                let headerView = tableView.dequeueReusableHeaderFooterView(withIdentifier: "NCShareEmailLinkHeaderView") as? NCShareEmailLinkHeaderView
-                headerView?.configure(text: NSLocalizedString("_share_shared_with_", comment: ""))
-                return headerView
-            }
-            return nil
-        }
         headerView.fileName.text = metadata?.fileNameView
         headerView.fileName.textColor = NCBrandColor.shared.label
         if metadata!.favorite {
@@ -811,6 +826,14 @@ extension NCShare: UITableViewDataSource {
     }
     func tableView(_ tableView: UITableView, estimatedHeightForHeaderInSection section: Int) -> CGFloat {
         return metadata?.ownerId != session?.userId ? canReshare ? 400 : 350 : 320
+                return headerView
+            }
+            return nil
+        }
+        switch sectionType {
+        case .links:
+            let footer = tableView.dequeueReusableHeaderFooterView(withIdentifier: CreateLinkFooterView.reuseIdentifier) as? CreateLinkFooterView
+            footer?.createButtonAction = { [weak self] in
     }
 
     func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
@@ -833,10 +856,6 @@ extension NCShare: UITableViewDataSource {
               let sectionType = ShareSection(rawValue: section) else {
             return nil
         }
-        switch sectionType {
-        case .links:
-            let footer = tableView.dequeueReusableHeaderFooterView(withIdentifier: CreateLinkFooterView.reuseIdentifier) as? CreateLinkFooterView
-            footer?.createButtonAction = { [weak self] in
                 self?.createLinkClicked(nil)
             }
             return footer
@@ -875,7 +894,7 @@ extension NCShare: UITableViewDataSource {
 extension NCShare: CNContactPickerDelegate {
     func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {
         if  contact.emailAddresses.count > 1 {
-            showEmailList(arrEmail: contact.emailAddresses.map({$0.value as String}), sender: picker)
+            showEmailList(arrEmail: contact.emailAddresses.map({$0.value as String}))
         } else if let email = contact.emailAddresses.first?.value as? String {
 //            textField?.text = email
             searchField?.text = email
@@ -907,7 +926,6 @@ extension NCShare: CNContactPickerDelegate {
                     icon: utility.loadImage(named: "email").imageColor(NCBrandColor.shared.brandElement),
                     selected: false,
                     on: false,
-                    sender: sender,
                     action: { _ in
                         self.textField?.text = email
                         self.networking?.getSharees(searchString: email)
@@ -927,6 +945,7 @@ extension NCShare: CNContactPickerDelegate {
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             self.present(alert, animated: true)
+//            self.presentMenu(with: actions)
         }
     }
 }
@@ -935,7 +954,7 @@ extension NCShare: CNContactPickerDelegate {
 
 extension NCShare: UISearchBarDelegate {
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
-        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(searchSharees(_:)), object: nil)
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(searchSharees), object: nil)
 
         if searchText.isEmpty {
             dropDown.hide()
@@ -946,9 +965,10 @@ extension NCShare: UISearchBarDelegate {
 
     @objc private func searchSharees(_ sender: Any?) {
         guard let searchString = textField?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !searchString.isEmpty else { return }
-        if searchString.contains("@"), !isValidEmail(searchString) { return }
+        if searchString.contains("@"), !isValidEmail(searchString) { return
         networking?.getSharees(searchString: searchString)
     }
+
 }
 
 extension NCShare {

@@ -6,11 +6,12 @@ import UIKit
 import DropDown
 import NextcloudKit
 
-class NCShareUserCell: UITableViewCell {//}, NCCellProtocol {
+class NCShareUserCell: UITableViewCell, NCCellProtocol {
 
-    @IBOutlet weak var imageItem: UIImageView!
+    // MARK: - IBOutlets
     @IBOutlet weak var labelTitle: UILabel!
     @IBOutlet weak var buttonMenu: NCMenuButton!
+    @IBOutlet weak var btnQuickStatus: UIButton!
     @IBOutlet weak var imageStatus: UIImageView!
     @IBOutlet weak var status: UILabel!
     @IBOutlet weak var btnQuickStatus: UIButton!
@@ -30,7 +31,6 @@ class NCShareUserCell: UITableViewCell {//}, NCCellProtocol {
     var avatarButton: NCMenuButton!
     @IBOutlet weak var labelCanEdit: UILabel!
     @IBOutlet weak var switchCanEdit: UISwitch!
-    private var index = IndexPath()
 
     // MARK: - Properties
     private var indexPathInternal = IndexPath()
@@ -48,8 +48,8 @@ class NCShareUserCell: UITableViewCell {//}, NCCellProtocol {
     weak var delegate: NCShareUserCellDelegate?
 
     var indexPath: IndexPath {
-        get { return index }
-        set { index = newValue }
+        get { indexPathInternal }
+        set { indexPathInternal = newValue }
     }
     var avatarImageView: UIImageView? {
         return imageItem
@@ -182,6 +182,90 @@ class NCShareUserCell: UITableViewCell {//}, NCCellProtocol {
         }
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle {
+            setupCellUIAppearance()
+        }
+    }
+
+    // MARK: - Configure
+    func configure(with share: tableShare?, at indexPath: IndexPath, isDirectory: Bool, userId: String) {
+        self.indexPath = indexPath
+        self.tableShare = share
+        self.isDirectory = isDirectory
+        setupCellUI(userId: userId)
+    }
+
+    // MARK: - UI Setup
+    private func setupCellUIAppearance() {
+        contentView.backgroundColor = NCBrandColor.shared.secondarySystemGroupedBackground
+        buttonMenu.contentMode = .scaleAspectFill
+        buttonMenu.setImage(NCImageCache.images.buttonMore.image(color: NCBrandColor.shared.brand, size: 24), for: .normal)
+        labelQuickStatus.textColor = NCBrandColor.shared.shareBlueColor
+        labelTitle.textColor = NCBrandColor.shared.label
+        imageRightArrow.image = UIImage(named: "rightArrow")?.imageColor(NCBrandColor.shared.shareBlueColor)
+        imageExpiredDateSet.image = UIImage(named: "calenderNew")?.imageColor(NCBrandColor.shared.shareBlueColor)
+        imagePasswordSet.image = UIImage(named: "lockNew")?.imageColor(NCBrandColor.shared.shareBlueColor)
+
+        imagePermissionType.image = imagePermissionType.image?.imageColor(NCBrandColor.shared.shareBlueColor)
+        updatePermissionUI()
+    }
+
+    private func updatePermissionUI() {
+        guard let tableShare = tableShare else { return }
+
+        let permissions = NCPermissions()
+
+        if tableShare.permissions == permissions.permissionCreateShare {
+            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_just_upload_", comment: "")
+            imagePermissionType.image = UIImage(named: "upload")?.imageColor(NCBrandColor.shared.shareBlueColor)
+        } else if permissions.isAnyPermissionToEdit(tableShare.permissions) {
+            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_edit_", comment: "")
+            imagePermissionType.image = UIImage(named: "editNew")?.imageColor(NCBrandColor.shared.shareBlueColor)
+        } else {
+            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_only_view_", comment: "")
+            imagePermissionType.image = UIImage(named: "showPasswordNew")?.imageColor(NCBrandColor.shared.shareBlueColor)
+        }
+
+        imagePasswordSet.isHidden = tableShare.password.isEmpty
+        imageExpiredDateSet.isHidden = (tableShare.expirationDate == nil)
+        
+        leadingContraintofImageRightArrow.constant = (imagePasswordSet.isHidden && imageExpiredDateSet.isHidden) ? 0 : 5
+    }
+
+    private func setupCellUI(userId: String) {
+        guard let tableShare = tableShare else { return }
+
+        let permissions = NCPermissions()
+        labelTitle.text = tableShare.shareWithDisplayname
+
+        let isOwner = tableShare.uidOwner == userId || tableShare.uidFileOwner == userId
+        isUserInteractionEnabled = isOwner
+        buttonMenu.isHidden = !isOwner
+        buttonMenu.accessibilityLabel = NSLocalizedString("_more_", comment: "")
+
+        btnQuickStatus.setTitle("", for: .normal)
+        btnQuickStatus.isEnabled = true
+        btnQuickStatus.accessibilityHint = NSLocalizedString("_user_sharee_footer_", comment: "")
+        btnQuickStatus.contentHorizontalAlignment = .left
+
+        setupCellUIAppearance()
+//        let permissionValue = tableShare.permissions
+//
+//        if permissionValue == permissions.permissionCreateShare {
+//            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_just_upload_", comment: "")
+//            imagePermissionType.image = UIImage(named: "upload")?.imageColor(NCBrandColor.shared.shareBlueColor)
+//        } else if permissions.isAnyPermissionToEdit(permissionValue) {
+//            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_edit_", comment: "")
+//            imagePermissionType.image = UIImage(named: "editNew")?.imageColor(NCBrandColor.shared.shareBlueColor)
+//        } else {
+//            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_only_view_", comment: "")
+//            imagePermissionType.image = UIImage(named: "showPasswordNew")?.imageColor(NCBrandColor.shared.shareBlueColor)
+//        }
+    }
+
+    // MARK: - Actions
     @IBAction func touchUpInsideMenu(_ sender: Any) {
         delegate?.tapMenu(with: tableShare, sender: sender)
     }
@@ -193,6 +277,10 @@ class NCShareUserCell: UITableViewCell {//}, NCCellProtocol {
     @objc func openQuickStatus(_ sender: UIGestureRecognizer) {
         delegate?.tapQuickStatus(with: tableShare, sender: sender.view ?? sender)
     }
+
+    @objc func tapAvatarImage(_ sender: UITapGestureRecognizer) {
+        delegate?.showProfile(with: tableShare, sender: sender)
+    }
 }
 
 protocol NCShareUserCellDelegate: AnyObject {
@@ -203,11 +291,11 @@ protocol NCShareUserCellDelegate: AnyObject {
 
 // MARK: - NCSearchUserDropDownCell
 
-class NCSearchUserDropDownCell: DropDownCell {//}, NCCellProtocol {
+class NCSearchUserDropDownCell: DropDownCell, NCCellProtocol {
 
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var imageStatus: UIImageView!
-    @IBOutlet weak var status: UILabel!
+    @IBOutlet weak var statusLabel: UILabel!
     @IBOutlet weak var imageShareeType: UIImageView!
     @IBOutlet weak var centerTitleConstraint: NSLayoutConstraint!
 
@@ -222,10 +310,14 @@ class NCSearchUserDropDownCell: DropDownCell {//}, NCCellProtocol {
     var avatarImageView: UIImageView? {
         return imageItem
     }
+    var fileAvatarImageView: UIImageView? {
+        return imageItem
+    }
     var fileUser: String? {
         get { return user }
         set { user = newValue ?? "" }
     }
+
 
     func setupCell(sharee: NKSharee, session: NCSession.Session) {
         let utility = NCUtility()
@@ -239,6 +331,9 @@ class NCSearchUserDropDownCell: DropDownCell {//}, NCCellProtocol {
         } else {
             centerTitleConstraint.constant = 0
         }
+
+        statusLabel.text = userStatus.statusMessage
+        centerTitleConstraint.constant = (statusLabel.text?.isEmpty == false) ? -5 : 0
     }
 }
 
