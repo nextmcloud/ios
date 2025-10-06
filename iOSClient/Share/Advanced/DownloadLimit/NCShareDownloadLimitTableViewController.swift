@@ -32,12 +32,9 @@ class NCShareDownloadLimitTableViewController: UITableViewController {
     /// Default value for limits as possibly provided by the server capabilities.
     ///
     var defaultLimit: Int {
-        let capabilities = NCNetworking.shared.capabilities[metadata.account] ?? NKCapabilities.Capabilities()
-        return capabilities.fileSharingDownloadLimitDefaultLimit
+        NCCapabilities.shared.getCapabilities(account: metadata.account).capabilityFileSharingDownloadLimitDefaultLimit
     }
 
-    @IBOutlet var allowedDownloadsCell: UITableViewCell!
-    @IBOutlet var limitDownloadCell: UITableViewCell!
     @IBOutlet var limitSwitch: UISwitch!
     @IBOutlet var limitTextField: UITextField!
 
