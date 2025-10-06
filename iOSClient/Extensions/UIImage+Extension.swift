@@ -6,7 +6,7 @@ import Foundation
 import UIKit
 import Accelerate
 
-extension UIImage {
+extension UIImage: @unchecked Sendable  {
     /// Returns a raster-resized copy of the image at the specified size,
     /// preserving the original scale and renderingMode.
     ///
@@ -222,13 +222,14 @@ extension UIImage {
         return newImage
     }
 
-    func colorizeFolder(metadata: tableMetadata, tblDirectory: tableDirectory? = nil) -> UIImage {
+    func colorizeFolder(metadata: tableMetadata, tableDirectory: tableDirectory? = nil) -> UIImage {
+        let serverUrl = metadata.serverUrl + "/" + metadata.fileName
         var image = self
-        if let tblDirectory {
-            if let hex = tblDirectory.colorFolder, let color = UIColor(hex: hex) {
+        if let tableDirectory = tableDirectory {
+            if let hex = tableDirectory.colorFolder, let color = UIColor(hex: hex) {
                 image = self.withTintColor(color, renderingMode: .alwaysOriginal)
             }
-        } else if let tblDirectory = NCManageDatabase.shared.getTableDirectory(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@", metadata.account, metadata.serverUrlFileName)), let hex = tblDirectory.colorFolder, let color = UIColor(hex: hex) {
+        } else if let tableDirectory = NCManageDatabase.shared.getTableDirectory(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@", metadata.account, serverUrl)), let hex = tableDirectory.colorFolder, let color = UIColor(hex: hex) {
             image = self.withTintColor(color, renderingMode: .alwaysOriginal)
         }
         return image
