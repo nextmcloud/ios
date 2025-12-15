@@ -15,9 +15,10 @@ class NCViewCertificateDetails: UIViewController {
     var onClose: (() -> Void)?
     let utilityFileSystem = NCUtilityFileSystem()
 
-    @objc public var host: String = ""
+    public var privateKeyString: String = ""
+    public var host: String = ""
     public var fileNamePath: String = ""
-    @objc public var certificateTitle = NSLocalizedString("_certificate_view_", comment: "")
+    public var certificateTitle = NSLocalizedString("_certificate_view_", comment: "")
 
     // MARK: - View Life Cycle
 
