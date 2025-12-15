@@ -127,11 +127,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             passcodeWindow = nil
 
             if let bundleID = Bundle.main.bundleIdentifier {
-                let lastUpdateCheckDate = UserDefaults.standard.object(forKey: AppUpdaterKey.lastUpdateCheckDate)
                 UserDefaults.standard.removePersistentDomain(forName: bundleID)
-                if lastUpdateCheckDate != nil {
-                    UserDefaults.standard.setValue(lastUpdateCheckDate, forKey: AppUpdaterKey.lastUpdateCheckDate)
-                }
             }
 
             window?.rootViewController = NCAccountSetupView.viewController()
@@ -224,12 +220,17 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneWillEnterForeground(_ scene: UIScene) {
         isAppInBackground = false
         hidePrivacyProtectionWindow()
-
-        guard let controller = window?.rootViewController as? NCMainTabBarController else {
+        if let rootHostingController = scene.rootHostingController(),
+           rootHostingController.anyRootView is Maintenance {
             return
         }
 
-        activateSceneForAccount(scene, account: controller.account, controller: controller)
+        if let accountController = window?.rootViewController as? NCMainTabBarController {
+            activateSceneForAccount(scene, account: accountController.account, controller: accountController)
+        }
+
+        let session = SceneManager.shared.getSession(scene: scene)
+        let controller = SceneManager.shared.getController(scene: scene)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             Task {
                 if let tableAccount = await self.database.getTableAccountAsync(account: session.account) {
@@ -239,29 +240,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             }
         }
         AppUpdater().checkForUpdate()
-
+        
         NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterRichdocumentGrabFocus)
+        activateSceneForAccount(scene, account: session.account, controller: controller)
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
-        let session = SceneManager.shared.getSession(scene: scene)
-        let controller = SceneManager.shared.getController(scene: scene)
-        NextcloudKit.shared.nkCommonInstance.writeLog("[INFO] Scene did become active")
-
-        let oldVersion = UserDefaults.standard.value(forKey: NCSettingsBundleHelper.SettingsBundleKeys.BuildVersionKey) as? String
-        AppUpdater().checkForUpdate()
-        AnalyticsHelper.shared.trackAppVersion(oldVersion: oldVersion)
-        if let userAccount = NCManageDatabase.shared.getActiveTableAccount() {
-            AnalyticsHelper.shared.trackUsedStorageData(quotaUsed: userAccount.quotaUsed)
-        }
-
-        NCSettingsBundleHelper.setVersionAndBuildNumber()
-        NCSettingsBundleHelper.checkAndExecuteSettings(delay: 0.5)
-        
-//        if !NCAskAuthorization().isRequesting {
-//            NCPasscode.shared.hidePrivacyProtectionWindow()
-//        }
-        
         hidePrivacyProtectionWindow()
         openPendingWidgetURL(in: scene)
 
@@ -277,13 +261,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
-//    func sceneDidBecomeActive(_ scene: UIScene) {
-//        let session = SceneManager.shared.getSession(scene: scene)
-//        guard !session.account.isEmpty else { return }
-//
-//        hidePrivacyProtectionWindow()
-//    }
-
     func sceneWillResignActive(_ scene: UIScene) {
         nkLog(debug: "Scene will resign active")
 
@@ -291,6 +268,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard !session.account.isEmpty else {
             return
         }
+
+        WidgetCenter.shared.reloadAllTimelines()
 
         if NCPreferences().privacyScreenEnabled {
             showPrivacyProtectionWindow()
@@ -301,6 +280,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let app = UIApplication.shared
         var bgID: UIBackgroundTaskIdentifier = .invalid
         let isBackgroundRefreshStatus = (UIApplication.shared.backgroundRefreshStatus == .available)
+        // Must be outside the Task otherwise isSuspendingDatabaseOperation suspends it
         let session = SceneManager.shared.getSession(scene: scene)
         guard let tblAccount = NCManageDatabase.shared.getTableAccount(predicate: NSPredicate(format: "account == %@", session.account)) else {
             return
@@ -658,10 +638,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     private func showPrivacyProtectionWindow() {
-        guard privacyProtectionWindow == nil else {
-            privacyProtectionWindow?.isHidden = false
-            return
-        }
         guard let windowScene = self.window?.windowScene else {
             return
         }
