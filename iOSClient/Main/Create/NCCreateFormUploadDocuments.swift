@@ -28,6 +28,10 @@ import XLForm
 // MARK: -
 
 @objc class NCCreateFormUploadDocuments: XLFormViewController, NCSelectDelegate, UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDelegateFlowLayout, NCCreateFormUploadConflictDelegate {
+    func dismissSelect(serverUrl: String?, metadata: tableMetadata?, type: String, items: [Any], overwrite: Bool, copy: Bool, move: Bool, session: NCSession.Session) {
+        
+    }
+    
 
     @IBOutlet weak var indicator: UIActivityIndicatorView!
     @IBOutlet weak var collectionView: UICollectionView!
@@ -346,7 +350,6 @@ import XLForm
                 await NCCreateDocument().createDocument(controller: controller, fileNamePath: fileNamePath, fileName: String(describing: fileName), editorId: editorId, creatorId: creatorId, templateId: templateIdentifier, account: session.account)
             }
 
-
         } else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 self.cancel()
@@ -376,7 +379,6 @@ import XLForm
                                                                                                     path: fileNamePath,
                                                                                                     name: "textCreateFile")
                         await NCNetworking.shared.networkingTasks.track(identifier: identifier, task: task)
-
                     }
                 }
                 guard results.error == .success, let url = results.url else {
@@ -406,7 +408,6 @@ import XLForm
                                                                                                     path: fileNamePath,
                                                                                                     name: "CreateRichdocuments")
                         await NCNetworking.shared.networkingTasks.track(identifier: identifier, task: task)
-
                     }
                 }
                 guard results.error == .success, let url = results.url else {
