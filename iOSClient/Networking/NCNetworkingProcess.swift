@@ -349,7 +349,14 @@ actor NCNetworkingProcess {
 
                 await updateTimerIntervalIfNeeded(hasPendingTransfers: true)
             } else {
-                await updateTimerIntervalIfNeeded(hasPendingTransfers: false)
+                await removeUploadedAssetsIfNeeded()
+
+                // Set Live Photo
+                await NCNetworking.shared.setLivePhoto(account: currentAccount)
+
+                if lastUsedInterval != maxInterval {
+                    await startTimer(interval: maxInterval)
+                }
             }
         }
     }
