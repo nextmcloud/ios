@@ -19,9 +19,6 @@ enum NCShareCommon {
 
     static let itemTypeFile = "file"
     static let itemTypeFolder = "folder"
-}
-
-class NCShareCommon: NSObject {
 
     // swiftlint:disable identifier_name
     let SHARE_TYPE_USER = 0
@@ -36,7 +33,6 @@ class NCShareCommon: NSObject {
     let SHARE_TYPE_ROOM = 10
     // swiftlint:enable identifier_name
 
-    func createLinkAvatar(imageName: String, colorCircle: UIColor) -> UIImage? {
 
     static func createLinkAvatar(imageName: String, colorCircle: UIColor) -> UIImage? {
         let size: CGFloat = 200
@@ -52,7 +48,7 @@ class NCShareCommon: NSObject {
         }
     }
 
-    func copyLink(link: String, viewController: UIViewController, sender: Any) {
+    static func copyLink(link: String, viewController: UIViewController, sender: Any) {
         let objectsToShare = [link]
 
         let activityViewController = UIActivityViewController(activityItems: objectsToShare, applicationActivities: nil)
