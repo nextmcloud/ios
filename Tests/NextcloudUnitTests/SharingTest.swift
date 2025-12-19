@@ -226,7 +226,7 @@ final class SharingTest: XCTestCase {
         // Test case 5: SHARE_TYPE_EMAIL (with isDropDown=true)
         let shareType5 = sut.shareTypeEmail
         let isDropDown5 = true
-        let result5 = sut.getImageShareType(shareType: shareType5, isDropDown: isDropDown5)
+        let result5 = sut.getImageShareType(shareType: shareType5)//, isDropDown: isDropDown5)
         XCTAssertEqual(result5, UIImage(named: "email")?.imageColor(NCBrandColor.shared.label))
         }
 }

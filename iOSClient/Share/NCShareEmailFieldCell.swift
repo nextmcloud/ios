@@ -85,8 +85,7 @@ class NCShareEmailFieldCell: UITableViewCell {
             btnContact.setImage(image, for: .normal)
         }
         btnContact.tintColor = NCBrandColor.shared.label
-        let contactImage = NCUtility().loadImage(named: "contact").image(color: NCBrandColor.shared.label, size: 24)
-        btnContact.setImage(contactImage, for: .normal)
+
     }
 
     private func configureLabels() {
@@ -107,7 +106,8 @@ class NCShareEmailFieldCell: UITableViewCell {
         
         guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId) else { return }
 
-        let canReshare = (metadata.sharePermissionsCollaborationServices & NKShare.Permission.share.rawValue) != 0
+        let isCurrentUser = NCShareCommon.isCurrentUserIsFileOwner(fileOwnerId: metadata.ownerId)
+        let canReshare = (metadata.sharePermissionsCollaborationServices & NCPermissions().permissionShareShare) != 0
 
         let accountUserId = NCManageDatabase.shared.getTableAccount(account: metadata.account)?.userId
         guard !metadata.ownerId.isEmpty, let accountUserId, metadata.ownerId != accountUserId else {
@@ -149,6 +149,22 @@ class NCShareEmailFieldCell: UITableViewCell {
 
         viewOrLinkSeparator.isHidden = !canReshare
     }
+
+    func updateShareUI(ocId: String, count: Int) {
+        guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId) else { return }
+
+        let isCurrentUser = NCShareCommon.isCurrentUserIsFileOwner(fileOwnerId: metadata.ownerId)
+        let canReshare = (metadata.sharePermissionsCollaborationServices & NCPermissions().permissionShareShare) != 0
+
+        if !isCurrentUser {
+            if canReshare {
+                labelOrLink.isHidden = true
+                labelSeparator1.isHidden = true
+                labelSeparator2.isHidden = true
+            }
+        }
+    }
+
 
     @objc func cancelDatePicker() {
         self.searchField.endEditing(true)
