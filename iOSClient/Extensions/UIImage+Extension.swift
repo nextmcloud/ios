@@ -173,6 +173,17 @@ extension UIImage: @unchecked Sendable  {
     ///   - scale: The number of pixels per point
     /// - Returns: The thumbnail, if successful
     static func thumbnail(imageAt imageURL: URL, to pointSize: CGSize, scale: CGFloat) -> UIImage? {
+        downsample(imageAt: imageURL, to: pointSize, scale: scale)
+    }
+
+    /// - Parameters:
+    ///   - imageURL: The URL path of the image
+    ///   - pointSize: The target point size
+    ///   - scale: The number of pixels per point
+    /// - Returns: The downsampled image, if successful
+    static func downsample(imageAt imageURL: URL, to pointSize: CGSize, scale: CGFloat = UIScreen.main.scale) -> UIImage? {
+
+        // Create an CGImageSource that represent an image
         let imageSourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let imageSource = CGImageSourceCreateWithURL(imageURL as CFURL, imageSourceOptions) else { return nil }
         return thumbnail(from: imageSource, to: pointSize, scale: scale)
@@ -222,14 +233,13 @@ extension UIImage: @unchecked Sendable  {
         return newImage
     }
 
-    func colorizeFolder(metadata: tableMetadata, tableDirectory: tableDirectory? = nil) -> UIImage {
-        let serverUrl = metadata.serverUrl + "/" + metadata.fileName
+    func colorizeFolder(metadata: tableMetadata, tblDirectory: tableDirectory? = nil) -> UIImage {
         var image = self
-        if let tableDirectory = tableDirectory {
-            if let hex = tableDirectory.colorFolder, let color = UIColor(hex: hex) {
+        if let tblDirectory {
+            if let hex = tblDirectory.colorFolder, let color = UIColor(hex: hex) {
                 image = self.withTintColor(color, renderingMode: .alwaysOriginal)
             }
-        } else if let tableDirectory = NCManageDatabase.shared.getTableDirectory(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@", metadata.account, serverUrl)), let hex = tableDirectory.colorFolder, let color = UIColor(hex: hex) {
+        } else if let tblDirectory = NCManageDatabase.shared.getTableDirectory(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@", metadata.account, metadata.serverUrlFileName)), let hex = tblDirectory.colorFolder, let color = UIColor(hex: hex) {
             image = self.withTintColor(color, renderingMode: .alwaysOriginal)
         }
         return image
