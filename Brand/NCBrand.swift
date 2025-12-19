@@ -7,8 +7,9 @@ import NextcloudKit
 
 let userAgent: String = {
     let appVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as! String
-    // Original Nextcloud useragent "Mozilla/5.0 (iOS) Nextcloud-iOS/\(appVersion)"
-    return "Mozilla/5.0 (iOS) Magenta-iOS/\(appVersion)"
+    // Original Nextcloud useragent "Mozilla/5.0 (iOS) Nextcloud-iOS/\(appVersion)-Nextcloud"
+    let suffixBrand = NCBrandOptions.shared.brandUserAgent.isEmpty ? "" : "-\(NCBrandOptions.shared.brandUserAgent)"
+    return "Mozilla/5.0 (iOS) Nextcloud-iOS/\(appVersion)\(suffixBrand)"
 }()
 
  /*
@@ -57,79 +58,66 @@ struct NextcloudVersion: Comparable {
     }
 }
 
-//final class NCBrandOptions: @unchecked Sendable {
-//    static let shared = NCBrandOptions()
 @objc class NCBrandOptions: NSObject, @unchecked Sendable {
     @objc static let shared: NCBrandOptions = {
         let instance = NCBrandOptions()
         return instance
     }()
 
-    @objc public var brand:                           String = "MagentaCLOUD"
-    @objc public var textCopyrightNextcloudiOS:       String = "MagentaCLOUD for iOS %@"
-    @objc public var textCopyrightNextcloudServer:    String = "MagentaCLOUD Server %@"
-    @objc public var loginBaseUrl:                    String = "https://magentacloud.de"
-    @objc public var pushNotificationServerProxy: String = "https://push-notifications.nextcloud.com"
-    @objc public var linkLoginHost: String = "https://nextcloud.com/install"
-    @objc public var linkloginPreferredProviders: String = "https://nextcloud.com/signup-ios"
-    @objc public var webLoginAutenticationProtocol: String = "nc://"                                                // example "abc://"
-    @objc public var privacy: String = "https://nextcloud.com/privacy"
-    @objc public var sourceCode: String = "https://github.com/nextcloud/ios"
-    @objc public var mobileconfig: String = "/remote.php/dav/provisioning/apple-provisioning.mobileconfig"
-    @objc public var appStoreUrl: String = "https://apps.apple.com/de/app/magentacloud-cloud-speicher/id312838242"
+    var brand:                           String = "MagentaCLOUD"
+    var brandUserAgent:             String = "MagentaCLOUD"
+    var textCopyrightNextcloudiOS:       String = "MagentaCLOUD for iOS %@"
+    var textCopyrightNextcloudServer:    String = "MagentaCLOUD Server %@"
+    var loginBaseUrl:                    String = "https://magentacloud.de"
+    var pushNotificationServerProxy: String = ""
+    var linkLoginHost: String = "https://nextcloud.com/install"
+    var linkloginPreferredProviders: String = "https://nextcloud.com/signup-ios"
+    var webLoginAutenticationProtocol: String = "nc://"                                        // example "abc://"
+    var privacy: String = "https://nextcloud.com/privacy"
+    var sourceCode: String = "https://github.com/nextcloud/ios"
+    var mobileconfig: String = "/remote.php/dav/provisioning/apple-provisioning.mobileconfig"
+    var appStoreUrl: String = "https://apps.apple.com/de/app/magentacloud-cloud-speicher/id312838242"
 
     // Personalized
     @objc public var webCloseViewProtocolPersonalized: String = ""                                                  // example "abc://change/plan"      Don't touch me !!
     @objc public var folderBrandAutoUpload: String = ""                                                             // example "_auto_upload_folder_"   Don't touch me !!
 
     // Auto Upload default folder
-    @objc public var folderDefaultAutoUpload: String = Locale.current.languageCode == "de" ? "Kamera-Medien" : "Camera-Media"
-
-    // Capabilities Group
-    @objc public var capabilitiesGroup:              String = "group.de.telekom.Mediencenter"
-    @objc public var capabilitiesGroupApps:              String = "group.de.telekom.Mediencenter"
-
+//    var folderDefaultAutoUpload: String = Locale.current.language.languageCode?.identifier == "de" ? "Kamera-Medien" : "Camera-Media"
+    // Get the app's preferred language (the language the app is using, not the system language)
+    var folderDefaultAutoUpload: String = (Locale.preferredLanguages.first?.prefix(2) ?? "en") == "de" ? "Kamera-Medien" : "Camera-Media"
+    
+//#if DEBUG
+    // QA :
+    @objc public var capabilitiesGroup:              String = "group.com.t-systems.pu-ds.magentacloud.qa"
+    @objc public var capabilitiesGroupApps:              String = "group.com.t-systems.pu-ds.magentacloud.qa"
+//#else
+//    // PROD :
+//    @objc public var capabilitiesGroup:              String = "group.de.telekom.Mediencenter"
+//    @objc public var capabilitiesGroupApps:              String = "group.de.telekom.Mediencenter"
+//#endif
+    
     // BRAND ONLY
     // Set use_login_web_personalized to true for prod and false for configurable path
-    @objc public var use_login_web_personalized: Bool = true                               // Don't touch me !!
-    @objc public var use_AppConfig: Bool = false                                                // Don't touch me !!
-    @objc public var use_GroupApps: Bool = true                                                 // Don't touch me !!
+    var use_login_web_personalized: Bool = true                               // Don't touch me !!
+    var use_GroupApps: Bool = true
+    
+    var use_AppConfig: Bool = false                                                         // Don't touch me !!
 
-    // Options
     // Use server theming color
-    @objc public var use_default_auto_upload: Bool = false
-    @objc public var use_themingColor: Bool = false
-    @objc public var use_themingLogo: Bool = false
-    @objc public var use_storeLocalAutoUploadAll: Bool = false
-    @objc public var use_loginflowv2: Bool = false
+    var use_themingColor: Bool = true
 
-    // MDM settings
     var disable_intro: Bool = false
     var disable_request_login_url: Bool = false
     var disable_multiaccount: Bool = false
     var disable_more_external_site: Bool = false
-    var disable_openin_file: Bool = false
+    var disable_openin_file: Bool = false                                                       // Don't touch me !!
     var disable_crash_service: Bool = false
     var disable_log: Bool = false
-    var disable_mobileconfig: Bool = false  
-    var disable_show_more_nextcloud_apps_in_settings: Bool = false
+    var disable_mobileconfig: Bool = false
+    var disable_show_more_nextcloud_apps_in_settings: Bool = true
+    var doNotAskPasscodeAtStartup: Bool = false
     var disable_source_code_in_settings: Bool = false
-    /// No registration for remote notifications and no subscription on the push proxy.
-    var disable_push_notification: Bool = false
-    /// Hides every way to save a file to the photo library.
-    var disable_save_to_photo_library: Bool = false
-    /// Hides the photo map and no longer resolves coordinates to a place name.
-    var disable_map_services: Bool = false
-    /// No AirPlay, no playback on an external screen, no controls on the Lock Screen.
-    var disable_external_playback: Bool = false
-    /// Hides "Play video from a link".
-    var disable_play_from_url: Bool = false
-    /// Never asks for an App Store review.
-    var disable_store_review: Bool = false
-    /// Never opens the system Quick Look preview: no preview of files without a viewer of their own, no image markup.
-    var disable_quicklook: Bool = false
-    /// Hides "Objects and scenes" in Media: photos are never analyzed on the device and no label name is translated.
-    var disable_media_labels: Bool = false
     var enforce_passcode_lock = false
     var enforce_privacyScreenEnabled = false
 
@@ -162,26 +150,26 @@ struct NextcloudVersion: Comparable {
             if let str = configurationManaged[NCGlobal.shared.configuration_brand] as? String {
                 brand = str
             }
-            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_intro]) {
-                disable_intro = value
+            if let str = configurationManaged[NCGlobal.shared.configuration_disable_intro] as? String {
+                disable_intro = (str as NSString).boolValue
             }
-            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_multiaccount]) {
-                disable_multiaccount = value
+            if let str = configurationManaged[NCGlobal.shared.configuration_disable_multiaccount] as? String {
+                disable_multiaccount = (str as NSString).boolValue
             }
-            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_crash_service]) {
-                disable_crash_service = value
+            if let str = configurationManaged[NCGlobal.shared.configuration_disable_crash_service] as? String {
+                disable_crash_service = (str as NSString).boolValue
             }
-            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_log]) {
-                disable_log = value
+            if let str = configurationManaged[NCGlobal.shared.configuration_disable_log] as? String {
+                disable_log = (str as NSString).boolValue
             }
-            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_more_external_site]) {
-                disable_more_external_site = value
+            if let str = configurationManaged[NCGlobal.shared.configuration_disable_more_external_site] as? String {
+                disable_more_external_site = (str as NSString).boolValue
             }
-            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_openin_file]) {
-                disable_openin_file = value
+            if let str = configurationManaged[NCGlobal.shared.configuration_disable_openin_file] as? String {
+                disable_openin_file = (str as NSString).boolValue
             }
-            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_enforce_passcode_lock]) {
-                enforce_passcode_lock = value
+            if let str = configurationManaged[NCGlobal.shared.configuration_enforce_passcode_lock] as? String {
+                enforce_passcode_lock = (str as NSString).boolValue
             }
         }
 
@@ -193,57 +181,59 @@ struct NextcloudVersion: Comparable {
         }
     }
 
-    /// Reads a boolean from the managed app configuration (MDM).
-    ///
-    /// MDM servers send it as a Boolean or as a String such as "true", "YES" or "1", so both are accepted.
-    /// Returns `nil` when the key is missing or holds another type, so the default stays.
-    static func managedBool(_ value: Any?) -> Bool? {
-        if let string = value as? String {
-            return (string as NSString).boolValue
-        }
-
-        return value as? Bool
-    }
-
     @objc func getUserAgent() -> String {
         return userAgent
     }
 
     func isServerVersion(_ capabilities: NKCapabilities.Capabilities,
-                         greaterOrEqualTo version: NextcloudVersion) -> Bool {
-        return NextcloudVersion(capabilities) >= version
+                         greaterOrEqualTo major: Int,
+                         _ minor: Int,
+                         _ micro: Int) -> Bool {
+
+        let server = (
+            capabilities.serverVersionMajor,
+            capabilities.serverVersionMinor,
+            capabilities.serverVersionMicro
+        )
+
+        let required = (major, minor, micro)
+
+        return server >= required
     }
 }
 
-class NCBrandColor: NSObject, @unchecked Sendable  {
-    static let shared: NCBrandColor = {
-        let instance = NCBrandColor()
-        return instance
-    }()
+final class NCBrandColor: @unchecked Sendable {
+    static let shared = NCBrandColor()
 
-    /// This is rewrited from customet theme, default is Nextcloud color
-    ///
-    @objc let customer:              UIColor = UIColor(red: 226.0/255.0, green: 0.0/255.0, blue: 116.0/255.0, alpha: 1.0)
-    @objc var customerText: UIColor = .white
+    // This is rewrited from customet theme, default is Nextcloud color
+    let customer: UIColor = UIColor(red: 226.0/255.0, green: 0.0/255.0, blue: 116.0/255.0, alpha: 1.0)         // Nextcloud : #0082C9
+    var customerText: UIColor = .white
 
-    @objc var brand: UIColor                                                                                         // don't touch me
-    @objc var brandElement: UIColor                                                                                  // don't touch me
-    @objc var brandText:             UIColor = UIColor(red: 255.0/255.0, green: 255.0/255.0, blue: 255.0/255.0, alpha: 1.0)
-
+    var brand: UIColor                                                                                         // don't touch me
+    var brandElement: UIColor                                                                                  // don't touch me
+    var brandText:             UIColor = UIColor(red: 255.0/255.0, green: 255.0/255.0, blue: 255.0/255.0, alpha: 1.0)
+    
     // INTERNAL DEFINE COLORS
     private var themingColor = ThreadSafeDictionary<String, UIColor>()
     private var themingColorElement = ThreadSafeDictionary<String, UIColor>()
     private var themingColorText = ThreadSafeDictionary<String, UIColor>()
 
     var userColors: [CGColor] = []
-    let yellowFavorite: UIColor = UIColor(red: 0.6118, green: 0.4549, blue: 0.1451, alpha: 1.0)
+    let yellowFavorite: UIColor = UIColor(red: 248.0 / 255.0, green: 205.0 / 255.0, blue: 70.0 / 255.0, alpha: 1.0)
     let iconImageColor: UIColor = .label
     let iconImageColor2: UIColor = .secondaryLabel
     let iconImageMultiColors: [UIColor] = [.secondaryLabel, .label]
     let textColor: UIColor = .label
     let textColor2: UIColor = .secondaryLabel
+    let iconSystemGrayColor: UIColor = .systemGray
 
-    @objc var systemMint: UIColor {
+    var systemBlueColor: UIColor {
+        get {
+            return UIColor(hex: "#84B0F5")!
+        }
+    }
+    
+    var systemMint: UIColor {
         get {
             return UIColor(red: 0.0 / 255.0, green: 199.0 / 255.0, blue: 190.0 / 255.0, alpha: 1.0)
         }
@@ -267,7 +257,7 @@ class NCBrandColor: NSObject, @unchecked Sendable  {
         }
     }
 
-    override init() {
+    init() {
         brand = customer
         brandElement = customer
         brandText = customerText
@@ -488,4 +478,20 @@ class NCBrandColor: NSObject, @unchecked Sendable  {
     @objc public var seperatorRename: UIColor = UIColor(red: 235.0/255.0, green: 235.0/255.0, blue: 235.0/255.0, alpha: 1.0)
     @objc public let gray: UIColor = UIColor(red: 104.0/255.0, green: 104.0/255.0, blue: 104.0/255.0, alpha: 1.0)
     @objc public var nmcIconSharedWithMe: UIColor = UIColor(displayP3Red: 0.0/255.0, green: 153.0/255.0, blue: 255.0/255.0, alpha: 1.0)
+    
+    var shareBlueColor: UIColor{
+        if UITraitCollection.current.userInterfaceStyle == .dark {
+            return UIColor(hex: "#7d94f9")!
+        }else {
+            return UIColor(hex: "#2238df")!
+        }
+    }
+    
+    var shareBlackColor: UIColor{
+        if UITraitCollection.current.userInterfaceStyle == .dark {
+            return UIColor.white
+        }else {
+            return UIColor.black
+        }
+    }
 }
