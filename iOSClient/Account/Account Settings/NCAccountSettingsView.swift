@@ -10,6 +10,8 @@ struct NCAccountSettingsView: View {
     @ObservedObject var model: NCAccountSettingsModel
 
     @State private var isAdvancedExpanded: Bool = false
+    @State private var isExpanded: Bool = false
+    @State private var showUserStatus = false
     @State private var showServerCertificate = false
     @State private var showPushCertificate = false
     @State private var showDeleteAccountAlert: Bool = false
@@ -191,8 +193,8 @@ struct NCAccountSettingsView: View {
                                 }
                             }
                         }
+                        .onChange(of: showUserStatus) { }
                     }
-
                     //
                     // Advanced: certificates
                     DisclosureGroup(isExpanded: $isAdvancedExpanded) {
