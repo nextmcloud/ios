@@ -82,7 +82,7 @@ class NCAccount: NSObject {
             UIApplication.shared.mainAppWindow?.rootViewController = controller
             UIApplication.shared.mainAppWindow?.makeKeyAndVisible()
 
-            if let scene = UIApplication.shared.mainAppWindow?.windowScene {
+            if let scene = UIApplication.shared.firstWindow?.windowScene {
                 SceneManager.shared.register(scene: scene, withRootViewController: controller)
             }
 
@@ -103,6 +103,9 @@ class NCAccount: NSObject {
                 // set theming color
                 NCBrandColor.shared.settingThemingColor(account: account, capabilities: capabilities)
             }
+            // Start the auto upload
+            let num = await NCAutoUpload.shared.initAutoUpload(tblAccount: tblAccount)
+            nkLog(start: "Auto upload with \(num) photo")
             // Networking Process
             await NCNetworkingProcess.shared.setCurrentAccount(account)
 
