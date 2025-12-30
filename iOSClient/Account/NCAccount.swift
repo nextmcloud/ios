@@ -78,11 +78,11 @@ class NCAccount: NSObject {
             controller.view.alpha = 0
 
             // A sheet the replaced login still shows, such as the QR code scanner, would stay on screen.
-            UIApplication.shared.mainAppWindow?.rootViewController?.dismiss(animated: false)
-            UIApplication.shared.mainAppWindow?.rootViewController = controller
-            UIApplication.shared.mainAppWindow?.makeKeyAndVisible()
+            UIApplication.shared.firstWindow?.rootViewController?.dismiss(animated: false)
+            UIApplication.shared.firstWindow?.rootViewController = controller
+            UIApplication.shared.firstWindow?.makeKeyAndVisible()
 
-            if let scene = UIApplication.shared.mainAppWindow?.windowScene {
+            if let scene = UIApplication.shared.firstWindow?.windowScene {
                 SceneManager.shared.register(scene: scene, withRootViewController: controller)
             }
 
@@ -103,6 +103,9 @@ class NCAccount: NSObject {
                 // set theming color
                 NCBrandColor.shared.settingThemingColor(account: account, capabilities: capabilities)
             }
+            // Start the auto upload
+            let num = await NCAutoUpload.shared.initAutoUpload(tblAccount: tblAccount)
+            nkLog(start: "Auto upload with \(num) photo")
             // Networking Process
             await NCNetworkingProcess.shared.setCurrentAccount(account)
 
