@@ -185,10 +185,10 @@ class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
 
     func selected(_ status: Bool, isEditMode: Bool, color: UIColor) {
         // Determine allowance from override set by data source (defaults to true if not provided)
-        let allowSelection = allowSelectionOverride ?? true
+        let allowSelection = (allowSelectionOverride ?? true) && !(NCManageDatabase.shared.getMetadataFromOcId(self.metadata?.ocId)?.e2eEncrypted ?? false)
 
         // Hide selection control for disallowed items; otherwise show only in edit mode
-        imageSelect.isHidden = allowSelection ? !isEditMode : true
+        imageSelect.isHidden = !allowSelection || !isEditMode
 
         // Buttons visibility respects edit mode
         if isEditMode {
@@ -222,6 +222,14 @@ class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
     func setAccessibility(label: String, value: String) {
         accessibilityLabel = label
         accessibilityValue = value
+    }
+
+    func setIconOutlines() {
+        if imageStatus.image != nil {
+            imageStatus.makeCircularBackground(withColor: .systemBackground)
+        } else {
+            imageStatus.backgroundColor = .clear
+        }
     }
 }
 
