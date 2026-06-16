@@ -5,7 +5,6 @@
 import UIKit
 
 class NCMediaCell: UICollectionViewCell {
-
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var imageVisualEffect: UIVisualEffectView!
     @IBOutlet weak var imageSelect: UIImageView!
@@ -28,7 +27,7 @@ class NCMediaCell: UICollectionViewCell {
         imageStatus.image = nil
         imageItem.image = nil
         imageVisualEffect.alpha = 0.4
-//        imageSelect.image = NCImageCache.shared.getImageCheckedYes(color: color)
+        imageSelect.image = NCImageCache.shared.getImageCheckedYes()
         imageVisualEffect.isHidden = true
         imageSelect.isHidden = true
     }
