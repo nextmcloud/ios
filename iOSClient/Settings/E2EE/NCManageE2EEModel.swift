@@ -37,11 +37,13 @@ class NCManageE2EE: NSObject, ObservableObject, ViewOnAppearHandling {
     init(controller: NCMainTabBarController?) {
         super.init()
         self.controller = controller
+        endToEndInitialize.delegate = self
         onViewAppear()
     }
 
     /// Triggered when the view appears.
     func onViewAppear() {
+//        if capabilities.e2EEEnabled && NCGlobal.shared.e2eeCompatibleVersions.contains(capabilities.e2EEApiVersion) {
         if capabilities.e2EEEnabled {
             isEndToEndEnabled = preference.isEndToEndEnabled(account: session.account)
             if isEndToEndEnabled {
