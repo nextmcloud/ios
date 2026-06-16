@@ -33,6 +33,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     var bgTask: UIBackgroundTaskIdentifier = .invalid
     var pushSubscriptionTask: Task<Void, Never>?
+
+    let database = NCManageDatabase.shared
+
     var window: UIWindow?
     var sceneIdentifier: String = ""
     var activeViewController: UIViewController?
@@ -42,7 +45,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     var userId: String = ""
     var password: String = ""
     var timerErrorNetworking: Timer?
-    
+    var tipView: EasyTipView?
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
 #if DEBUG
         // Give security UI tests a repeatable starting state on their dedicated simulator.
@@ -75,11 +79,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
         UserDefaults.standard.register(defaults: ["UserAgent": userAgent])
 
-        if !NCPreferences().disableCrashservice, !NCBrandOptions.shared.disable_crash_service {
-            FirebaseApp.configure()
-        }
+//        #if !DEBUG
+//        if !NCPreferences().disableCrashservice, !NCBrandOptions.shared.disable_crash_service {
+//            FirebaseApp.configure()
+//        }
+//        #endif
 
         NCBrandColor.shared.createUserColors()
+        NCImageCache.shared.createImagesCache()
 
         // Setup Networking
         //
@@ -120,6 +127,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         review.showStoreReview()
 #endif
 
+        // BACKGROUND TASK
+        //
         BGTaskScheduler.shared.register(forTaskWithIdentifier: global.refreshTask, using: backgroundQueue) { task in
             guard let appRefreshTask = task as? BGAppRefreshTask else {
                 task.setTaskCompleted(success: false)
@@ -141,18 +150,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         if NCBrandOptions.shared.enforce_passcode_lock {
             NCPreferences().requestPasscodeAtStart = true
         }
-        
-//        if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
-//            for window in windowScene.windows {
-//                let imageViews = window.allImageViews()
-//                // Do something with the imageViews
-//                for imageView in imageViews {
-//                    print("Found image view: \(imageView)")
-//                    imageView.tintColor = UITraitCollection.current.userInterfaceStyle == .dark  ? .white : .black
-//                }
-//            }
-//        }
 
+        adjust.configAdjust()
+        adjust.subsessionStart()
+        TealiumHelper.shared.start()
+        FirebaseApp.configure()
+        
+        // Initialize MoEngage early in app lifecycle
+        MoEngageAnalytics.setupIfNeeded()
+                
         return true
     }
 
@@ -233,12 +239,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                 task.setTaskCompleted(success: true)
             }
 
-            guard let tblAccount = await NCManageDatabase.shared.getActiveTableAccountAsync() else {
-                nkLog(tag: self.global.logTagTask, emoji: .info, message: "No active account or background task already running")
-                return
-            }
-
-            await backgroundSync(tblAccount: tblAccount, task: task)
+            await backgroundSync(task: task)
         }
     }
 
@@ -319,12 +320,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             guard !expired else { return }
 
             let err = await NCNetworking.shared.createFolderForAutoUpload(
-                serverUrlFileName: meta.serverUrlFileName,
-                account: meta.account
+                serverUrlFileName: metadata.serverUrlFileName,
+                account: metadata.account
             )
             // Fail-fast: abort the whole sync on first failure
             if err != .success {
-                nkLog(tag: self.global.logTagBgSync, emoji: .error, message: "Create folder '\(meta.serverUrlFileName)' failed: \(err.errorCode) – aborting sync")
+                nkLog(tag: self.global.logTagBgSync, emoji: .error, message: "Create folder '\(metadata.serverUrlFileName)' failed: \(err.errorCode) – aborting sync")
                 return
             }
         }
@@ -407,11 +408,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        guard !isXcodeRunningForPreviews,
-              application.applicationState != .background else {
-            return
-        }
-
         if let deviceToken = NCPushNotificationEncryption.shared().string(withDeviceToken: deviceToken) {
             NCPreferences().deviceTokenPushNotification = deviceToken
             pushSubscriptionTask = Task.detached {
@@ -422,7 +418,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                     return
                 }
 
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
 
                 let tblAccounts = await NCManageDatabase.shared.getAllTableAccountAsync()
                 for tblAccount in tblAccounts {
@@ -439,6 +435,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     }
 
     func nextcloudPushNotificationAction(data: [String: AnyObject]) {
+        guard let data = NCApplicationHandle().nextcloudPushNotificationAction(data: data)
+        else {
+            return
+        }
         let account = data["account"] as? String ?? "unavailable"
         let app = data["app"] as? String
 
@@ -446,7 +446,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             if app == NCGlobal.shared.termsOfServiceName {
                 Task {
                     await NCNetworking.shared.transferDispatcher.notifyAllDelegatesAsync { delegate in
-                        try? await Task.sleep(for: .seconds(0.5))
+                        try? await Task.sleep(nanoseconds: 500_000_000)
                         delegate.transferReloadDataSource(serverUrl: nil, requestData: true, status: nil)
                     }
                 }
@@ -473,14 +473,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                 format: NSLocalizedString("_account_does_not_exist_", comment: ""),
                 account
             )
-
             let alertController = UIAlertController(title: NSLocalizedString("_info_", comment: ""), message: message, preferredStyle: .alert)
             alertController.addAction(UIAlertAction(title: NSLocalizedString("_ok_", comment: ""), style: .default, handler: { _ in }))
             UIApplication.shared.mainAppWindow?.rootViewController?.present(alertController, animated: true, completion: { })
         }
     }
 
-    // MARK: - Trust Certificate Error
+    // MARK: -
 
     func trustCertificateError(host: String) {
         guard let activeTblAccount = NCManageDatabase.shared.getActiveTableAccount(),
@@ -509,11 +508,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                let viewController = navigationController.topViewController as? NCViewCertificateDetails {
                 viewController.delegate = self
                 viewController.host = host
-                UIApplication.shared.firstWindow?.rootViewController?.present(navigationController, animated: true)
+                UIApplication.shared.mainAppWindow?.rootViewController?.present(navigationController, animated: true)
             }
         }))
 
-        UIApplication.shared.firstWindow?.rootViewController?.present(alertController, animated: true)
+        UIApplication.shared.mainAppWindow?.rootViewController?.present(alertController, animated: true)
     }
 
     // MARK: - Reset Application
@@ -845,3 +844,11 @@ extension AppDelegate: NCCreateFormUploadConflictDelegate {
         }
     }
 }
+
+//MARK: NMC Customisation
+extension AppDelegate {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        return self.orientationLock
+    }
+}
+
