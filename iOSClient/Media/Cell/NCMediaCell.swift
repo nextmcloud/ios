@@ -5,7 +5,7 @@
 import UIKit
 
 class NCMediaCell: UICollectionViewCell {
-    @IBOutlet weak var image: UIImageView!
+    @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var imageVisualEffect: UIVisualEffectView!
     @IBOutlet weak var imageSelect: UIImageView!
     @IBOutlet weak var imageStatus: UIImageView!
@@ -25,13 +25,11 @@ class NCMediaCell: UICollectionViewCell {
 
     func initCell() {
         imageStatus.image = nil
-        image.image = nil
-
-        imageVisualEffect.isHidden = false
-        imageVisualEffect.effect = nil
-        imageVisualEffect.alpha = 0
-        imageVisualEffect.isUserInteractionEnabled = false
-        imageVisualEffect.backgroundColor = UIColor.white.withAlphaComponent(0.2)
+        imageItem.image = nil
+        imageVisualEffect.alpha = 0.4
+        imageSelect.image = NCImageCache.shared.getImageCheckedYes()
+        imageVisualEffect.isHidden = true
+        imageSelect.isHidden = true
     }
 
     func selected(_ status: Bool, color: UIColor) {
