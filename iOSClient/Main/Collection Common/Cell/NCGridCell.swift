@@ -2,16 +2,15 @@
 // SPDX-FileCopyrightText: 2018 Marino Faggiana
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import Foundation
 import UIKit
-import NextcloudKit
-import RealmSwift
 
 protocol NCGridCellDelegate: AnyObject {
     func openContextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any)
+    func onMenuIntent(with metadata: tableMetadata?)
+    func contextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any)
 }
 
-class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
+class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainProtocol {
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var imageSelect: UIImageView!
     @IBOutlet weak var imageStatus: UIImageView!
@@ -26,32 +25,45 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
 
     @IBOutlet weak var buttonMore: NCMenuButton!
 
+
     @IBOutlet weak var imageVisualEffect: UIVisualEffectView!
     @IBOutlet weak var iconsStackView: UIStackView!
 
     weak var delegate: NCGridCellDelegate?
 
-    // Cell Protocol
     var metadata: tableMetadata? {
         didSet {
-            delegate?.openContextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
+            delegate?.contextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
         }
     }
-    var previewImg: UIImageView? {
+
+    var previewImageView: UIImageView? {
         get { return imageItem }
         set { imageItem = newValue }
     }
-    var localImg: UIImageView? {
-        get { return imageLocal }
-        set { imageLocal = newValue }
+    var title: UILabel? {
+        get { return labelTitle }
+        set { labelTitle = newValue }
     }
-    var statusImg: UIImageView? {
+    var info: UILabel? {
+        get { return labelInfo }
+        set { labelInfo = newValue }
+    }
+    var subInfo: UILabel? {
+        get { return labelSubinfo }
+        set { labelSubinfo = newValue }
+    }
+    var statusImageView: UIImageView? {
         get { return imageStatus }
         set { imageStatus = newValue }
     }
-    var infoLbl: UILabel? {
-        get { return labelInfo }
-        set { labelInfo = newValue }
+    var localImageView: UIImageView? {
+        get { return imageLocal }
+        set { imageLocal = newValue }
+    }
+    var favoriteImageView: UIImageView? {
+        get { return imageFavorite }
+        set { imageFavorite = newValue }
     }
 
     override func awakeFromNib() {
@@ -83,7 +95,6 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
 
     override func prepareForReuse() {
         super.prepareForReuse()
-
         initCell()
     }
 
@@ -96,23 +107,26 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
         imageItem.image = nil
         imageItem.layer.cornerRadius = 6
         imageItem.layer.masksToBounds = true
-
+        imageSelect.isHidden = true
+        imageSelect.image = NCImageCache.shared.getImageCheckedYes()
         imageStatus.image = nil
         imageFavorite.image = nil
         imageLocal.image = nil
+        labelTitle.text = ""
+        labelInfo.text = ""
+        labelSubinfo.text = ""
+        imageVisualEffect.layer.cornerRadius = 6
+        imageVisualEffect.clipsToBounds = true
+        imageVisualEffect.alpha = 0.5
 
         iconsStackView.addBlurBackground(style: .systemMaterial)
         iconsStackView.layer.cornerRadius = 8
         iconsStackView.clipsToBounds = true
 
-        imageVisualEffect.isHidden = false
-        imageVisualEffect.effect = nil
-        imageVisualEffect.alpha = 0
-        imageVisualEffect.isUserInteractionEnabled = false
-        imageVisualEffect.backgroundColor = UIColor.white.withAlphaComponent(0.2)
-
         buttonMore.menu = nil
         buttonMore.showsMenuAsPrimaryAction = true
+
+        contentView.bringSubviewToFront(buttonMore)
 
         // Dynamic Type Font Configuration
         //
@@ -162,11 +176,35 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
         buttonMore.setImage(image, for: .normal)
     }
 
-    func setButtonMore(_ status: Bool) {
+    func hideImageItem(_ status: Bool) {
+        imageItem.isHidden = status
+    }
+
+    func hideImageFavorite(_ status: Bool) {
+        imageFavorite.isHidden = status
+    }
+
+    func hideImageStatus(_ status: Bool) {
+        imageStatus.isHidden = status
+    }
+
+    func hideImageLocal(_ status: Bool) {
+        imageLocal.isHidden = status
+    }
+
+    func hideLabelInfo(_ status: Bool) {
+        labelInfo.isHidden = status
+    }
+
+    func hideLabelSubinfo(_ status: Bool) {
+        labelSubinfo.isHidden = status
+    }
+
+    func hideButtonMore(_ status: Bool) {
         buttonMore.isHidden = status
     }
 
-    func selected(_ status: Bool, isEditMode: Bool, color: UIColor) {
+    func selected(_ status: Bool, isEditMode: Bool) {
         // E2EE - remove encrypt folder selection
         if let metadata = NCManageDatabase.shared.getMetadataFromOcId(self.metadata?.ocId), metadata.e2eEncrypted {
             imageSelect.isHidden = true
@@ -179,18 +217,14 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
         } else {
             buttonMore.isHidden = false
         }
-
-        imageVisualEffect.alpha = status ? 1 : 0
-        imageSelect.alpha = status ? 1 : 0
-        imageSelect.image = NCImageCache.shared.getImageCheckedYes(color: color)
-//        if status {
-//            imageSelect.image = NCImageCache.shared.getImageCheckedYes()
-//            imageVisualEffect.isHidden = false
-//        } else {
-//            imageSelect.image = NCImageCache.shared.getImageCheckedNo()
-//            backgroundView = nil
-//            imageVisualEffect.isHidden = true
-//        }
+        if status {
+            imageSelect.image = NCImageCache.shared.getImageCheckedYes()
+            imageVisualEffect.isHidden = false
+        } else {
+            imageSelect.image = NCImageCache.shared.getImageCheckedNo()
+            backgroundView = nil
+            imageVisualEffect.isHidden = true
+        }
     }
 
     func writeInfoDateSize(date: NSDate, size: Int64) {
