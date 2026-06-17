@@ -1,14 +1,12 @@
-// SPDX-FileCopyrightText: Nextcloud GmbH
-// SPDX-FileCopyrightText: 2026 Marino Faggiana
-// SPDX-License-Identifier: GPL-3.0-or-later
-
-import UIKit
-
-extension NCCollectionViewCommon: NCListCellDelegate, NCGridCellDelegate {
+extension NCCollectionViewCommon: NCListCellDelegate, NCGridCellDelegate, NCPhotoCellDelegate {
     func openContextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any) {
-        guard let metadata else {
-            button.menu = nil
-            return
+        contextMenu(with: metadata, button: button, sender: sender)
+    }
+
+    func contextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any) {
+        Task {
+            guard let metadata else { return }
+            button.menu = NCContextMenu(metadata: metadata, viewController: self, sceneIdentifier: self.sceneIdentifier, sender: sender).viewMenu()
         }
         let ocId = metadata.ocId
         let account = metadata.account
@@ -35,7 +33,7 @@ extension NCCollectionViewCommon: NCListCellDelegate, NCGridCellDelegate {
     func tapShareListItem(with metadata: tableMetadata?, button: UIButton, sender: Any) {
         Task {
             guard let metadata else { return }
-            NCCreate().createShare(controller: self.controller, presentViewController: self.controller, metadata: metadata, page: .sharing)
+            NCCreate().createShare(viewController: self, metadata: metadata, page: .sharing)
         }
     }
 }
