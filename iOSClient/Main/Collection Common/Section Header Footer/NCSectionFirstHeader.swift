@@ -9,7 +9,6 @@ import NextcloudKit
 protocol NCSectionFirstHeaderDelegate: AnyObject {
     func tapRichWorkspace(_ sender: Any)
     func tapRecommendations(with metadata: tableMetadata)
-    func tapRecommendationsButtonMenu(with metadata: tableMetadata, image: UIImage?, sender: Any?)
 }
 extension NCSectionFirstHeaderDelegate {
     func tapButtonSwitch(_ sender: Any) {}
@@ -277,7 +276,7 @@ extension NCSectionFirstHeader: UICollectionViewDataSource {
                             if let image = self.utility.getImage(ocId: metadata.ocId, etag: metadata.etag, ext: self.global.previewExt512, userId: metadata.userId, urlBase: metadata.urlBase) {
                                 Task { @MainActor in
                                     for case let cell as NCRecommendationsCell in self.collectionViewRecommendations.visibleCells {
-                                        if cell.id == recommendedFiles.id {
+                                        if cell.metadata?.fileId == recommendedFiles.id {
                                             cell.image.contentMode = .scaleAspectFill
                                             if metadata.classFile == NKTypeClassFile.document.rawValue {
                                                 cell.setImageCorner(withBorder: true)
@@ -307,7 +306,6 @@ extension NCSectionFirstHeader: UICollectionViewDataSource {
             cell.delegate = self
             cell.metadata = metadata
             cell.recommendedFiles = recommendedFiles
-            cell.id = recommendedFiles.id
         }
 
         return cell
@@ -379,6 +377,25 @@ extension NCSectionFirstHeader: NCRecommendationsCellDelegate {
                 return
             }
             button.menu = NCContextMenuMain(metadata: metadata, viewController: viewController, controller: self.controller, sender: sender).viewMenu(showViewInFolder: true)
+        }
+#endif
+    }
+
+    func contextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any) {
+#if !EXTENSION
+        guard let viewController = self.viewController, let metadata else {
+            button.menu = nil
+            return
+        }
+        button.menu = NCContextMenuMain(metadata: metadata.detachedCopy(), viewController: viewController, controller: self.controller, sender: sender).viewMenu(showViewInFolder: true)
+#endif
+    }
+
+    func onMenuIntent(with metadata: tableMetadata?) {
+#if !EXTENSION
+        Task {
+            let collectionViewCommon = (self.viewController as? NCCollectionViewCommon)
+            await collectionViewCommon?.debouncerReloadData.pause()
         }
 #endif
     }

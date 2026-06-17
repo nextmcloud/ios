@@ -24,7 +24,7 @@ class NCRecommendationsCell: UICollectionViewCell {
 
     var metadata: tableMetadata? {
         didSet {
-            delegate?.openContextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
+            delegate?.contextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
         }
     }
 
@@ -80,6 +80,7 @@ class NCRecommendationsCell: UICollectionViewCell {
 
         buttonMore.menu = nil
         buttonMore.showsMenuAsPrimaryAction = true
+        contentView.bringSubviewToFront(buttonMore)
     }
 
     func setImageCorner(withBorder: Bool) {

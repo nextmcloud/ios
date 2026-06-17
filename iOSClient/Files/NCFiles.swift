@@ -67,7 +67,10 @@ class NCFiles: NCCollectionViewCommon {
         }
 
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { _ in
-            self.stopSyncMetadata()
+            Task {
+                await self.stopSyncMetadata()
+                await self.searchOperationHandle.cancel()
+            }
         }
 
         if self.serverUrl.isEmpty {
@@ -197,8 +200,8 @@ class NCFiles: NCCollectionViewCommon {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
 
-        stopSyncMetadata()
         Task {
+            await stopSyncMetadata()
             await NCNetworking.shared.networkingTasks.cancel(identifier: "\(self.serverUrl)_NCFiles")
         }
     }
@@ -369,7 +372,8 @@ class NCFiles: NCCollectionViewCommon {
         }
 
         guard !isSearchingMode else {
-            return networkSearch()
+            await self.search()
+            return
         }
 
         func downloadMetadata(_ metadata: tableMetadata) async -> Bool {
@@ -496,10 +500,14 @@ class NCFiles: NCCollectionViewCommon {
         let lock = await self.database.getE2ETokenLockAsync(account: account, serverUrl: serverUrl)
         let resultsE2eeGetMetadata = await NCNetworkingE2EE().getMetadata(fileId: ocId, e2eToken: lock?.e2eToken, account: account)
 
+        nkLog(tag: self.global.logTagE2EE, message: "Get metadata with error: \(resultsE2eeGetMetadata.error.errorCode)")
+        nkLog(tag: self.global.logTagE2EE, message: "Get metadata with metadata: \(resultsE2eeGetMetadata.e2eMetadata ?? \"\"), signature: \(resultsE2eeGetMetadata.signature ?? \"\"), version \(resultsE2eeGetMetadata.version ?? \"\")", minimumLogLevel: .verbose)
+
         guard resultsE2eeGetMetadata.error == .success,
               let e2eMetadata = resultsE2eeGetMetadata.e2eMetadata,
               let version = resultsE2eeGetMetadata.version else {
             if resultsE2eeGetMetadata.error.errorCode == NCGlobal.shared.errorResourceNotFound {
+                await showInfoBanner(windowScene: windowScene, text: "Metadata not found")
                 let error = await NCNetworkingE2EE().uploadMetadata(serverUrl: serverUrl, account: account)
                 if error != .success {
                     await showErrorBanner(windowScene: windowScene,
@@ -520,7 +528,7 @@ class NCFiles: NCCollectionViewCommon {
 
         if error == .success {
             let capabilities = await NKCapabilities.shared.getCapabilities(for: self.session.account)
-            if version == "v1", capabilities.e2EEApiVersion.hasPrefix("2.") {
+            if version == "v1", NCGlobal.shared.isE2eeVersion2(capabilities.e2EEApiVersion) {
                 await showInfoBanner(windowScene: windowScene, text: "Conversion metadata v1 to v2 required, please wait...")
                 nkLog(tag: self.global.logTagE2EE, message: "Conversion v1 to v2")
                 NCActivityIndicator.shared.start()
@@ -528,14 +536,13 @@ class NCFiles: NCCollectionViewCommon {
                 error = await NCNetworkingE2EE().uploadMetadata(serverUrl: serverUrl, updateVersionV1V2: true, account: account)
                 if error != .success {
                     await showErrorBanner(windowScene: windowScene, text: error.errorDescription, errorCode: error.errorCode)
-
                 }
                 NCActivityIndicator.shared.stop()
             }
         } else {
             // Client Diagnostic
             await self.database.addDiagnosticAsync(account: account, issue: NCGlobal.shared.diagnosticIssueE2eeErrors)
-            await showErrorBanner(windowScene: windowScene, text: error.errorDescription, errorCode: error.errorCode)
+            await showErrorBanner(windowScene: windowScene, text: errorDecodeMetadata.errorDescription, errorCode: errorDecodeMetadata.errorCode)
         }
 
         return (metadatas, error, reloadRequired)
@@ -562,6 +569,7 @@ class NCFiles: NCCollectionViewCommon {
                 await showErrorBanner(windowScene: windowScene, error: NKError(error: error))
             }
         }
+
 
         return (metadatas, error, reloadRequired)
     }

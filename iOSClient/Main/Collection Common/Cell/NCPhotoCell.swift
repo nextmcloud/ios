@@ -4,28 +4,50 @@
 
 import UIKit
 
-class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainProtocol {
+protocol NCPhotoCellDelegate: AnyObject {
+    func onMenuIntent(with metadata: tableMetadata?)
+    func contextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any)
+}
+
+class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellProtocol {
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var imageSelect: UIImageView!
+    @IBOutlet weak var imageStatus: UIImageView!
+    @IBOutlet weak var buttonMore: UIButton!
     @IBOutlet weak var imageVisualEffect: UIVisualEffectView!
 
     fileprivate var allowSelectionOverride: Bool?
 
-    var metadata: tableMetadata?
+    weak var delegate: NCPhotoCellDelegate?
+
+    var metadata: tableMetadata? {
+        didSet {
+            delegate?.contextMenu(with: metadata, button: buttonMore, sender: self)
+        }
+    }
+
     var previewImg: UIImageView? {
         get { return imageItem }
         set { imageItem = newValue }
     }
+    var statusImageView: UIImageView? {
+        get { return imageStatus }
+        set { imageStatus = newValue }
+    }
 
     override func awakeFromNib() {
         super.awakeFromNib()
+
+        let tapObserver = UITapGestureRecognizer(target: self, action: #selector(handleTapObserver(_:)))
+        tapObserver.cancelsTouchesInView = false
+        tapObserver.delegate = self
+        contentView.addGestureRecognizer(tapObserver)
 
         initCell()
     }
 
     override func prepareForReuse() {
         super.prepareForReuse()
-
         initCell()
         allowSelectionOverride = nil
     }
@@ -38,12 +60,14 @@ class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMain
         imageItem.image = nil
         imageSelect.isHidden = true
         imageSelect.image = nil
+        imageStatus.image = nil
+        imageVisualEffect.clipsToBounds = true
+        imageVisualEffect.alpha = 0.5
 
-        imageVisualEffect.isHidden = false
-        imageVisualEffect.effect = nil
-        imageVisualEffect.alpha = 0
-        imageVisualEffect.isUserInteractionEnabled = false
-        imageVisualEffect.backgroundColor = UIColor.white.withAlphaComponent(0.2)
+        buttonMore.isHidden = true
+        buttonMore.menu = nil
+        buttonMore.showsMenuAsPrimaryAction = true
+        contentView.bringSubviewToFront(buttonMore)
     }
 
     override func snapshotView(afterScreenUpdates afterUpdates: Bool) -> UIView? {
