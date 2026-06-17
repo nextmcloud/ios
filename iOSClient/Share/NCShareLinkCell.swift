@@ -117,10 +117,6 @@ class NCShareLinkCell: UITableViewCell {
         delegate?.tapMenu(with: tableShare, sender: sender)
     }
 
-    @objc func openQuickStatus(_ sender: UITapGestureRecognizer) {
-        delegate?.tapQuickStatus(with: tableShare, sender: sender.view ?? sender)
-    }
-    
     @IBAction func quickStatusClicked(_ sender: UIButton) {
         delegate?.quickStatus(with: tableShare, sender: sender)
     }
@@ -129,5 +125,5 @@ class NCShareLinkCell: UITableViewCell {
 protocol NCShareLinkCellDelegate: AnyObject {
     func tapCopy(with tableShare: tableShare?, sender: Any)
     func tapMenu(with tableShare: tableShare?, sender: Any)
-    func tapQuickStatus(with tableShare: tableShare?, sender: Any)
+    func quickStatus(with tableShare: tableShare?, sender: Any)
 }

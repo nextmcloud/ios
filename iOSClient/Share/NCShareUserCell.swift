@@ -8,9 +8,11 @@ import NextcloudKit
 
 class NCShareUserCell: UITableViewCell, NCCellProtocol {
 
-    // MARK: - IBOutlets
+    @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var labelTitle: UILabel!
     @IBOutlet weak var buttonMenu: NCMenuButton!
+    @IBOutlet weak var imageStatus: UIImageView!
+    @IBOutlet weak var status: UILabel!
     @IBOutlet weak var btnQuickStatus: UIButton!
     @IBOutlet weak var imageStatus: UIImageView!
     @IBOutlet weak var status: UILabel!
@@ -48,8 +50,8 @@ class NCShareUserCell: UITableViewCell, NCCellProtocol {
     weak var delegate: NCShareUserCellDelegate?
 
     var indexPath: IndexPath {
-        get { indexPathInternal }
-        set { indexPathInternal = newValue }
+        get { return index }
+        set { index = newValue }
     }
     var avatarImageView: UIImageView? {
         return imageItem
@@ -253,6 +255,11 @@ class NCShareUserCell: UITableViewCell, NCCellProtocol {
         setupCellUI(userId: userId)
     }
 
+    func refresh(with share: tableShare?, userId: String) {
+        self.tableShare = share
+        setupCellUI(userId: userId)
+    }
+
     // MARK: - UI Setup
     private func setupCellUIAppearance() {
 //        contentView.backgroundColor = NCBrandColor.shared.secondarySystemGroupedBackground
@@ -266,7 +273,7 @@ class NCShareUserCell: UITableViewCell, NCCellProtocol {
         imagePasswordSet.image = UIImage(named: "lockNew")?.image(color: NCBrandColor.shared.shareBlueColor)
 
         imagePermissionType.image = imagePermissionType.image?.image(color: NCBrandColor.shared.shareBlueColor)
-        updatePermissionUI()
+        // Permission UI is updated via tableShare didSet or explicit refresh
     }
 
     private func updatePermissionUI() {
@@ -294,7 +301,6 @@ class NCShareUserCell: UITableViewCell, NCCellProtocol {
     private func setupCellUI(userId: String) {
         guard let tableShare = tableShare else { return }
 
-        let permissions = NCPermissions()
         labelTitle.text = tableShare.shareWithDisplayname
 
         let isOwner = tableShare.uidOwner == userId || tableShare.uidFileOwner == userId
@@ -308,42 +314,39 @@ class NCShareUserCell: UITableViewCell, NCCellProtocol {
         btnQuickStatus.contentHorizontalAlignment = .left
 
         setupCellUIAppearance()
-//        let permissionValue = tableShare.permissions
-//
-//        if permissionValue == permissions.permissionCreateShare {
-//            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_just_upload_", comment: "")
-//            imagePermissionType.image = UIImage(named: "upload")?.imageColor(NCBrandColor.shared.shareBlueColor)
-//        } else if permissions.isAnyPermissionToEdit(permissionValue) {
-//            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_edit_", comment: "")
-//            imagePermissionType.image = UIImage(named: "editNew")?.imageColor(NCBrandColor.shared.shareBlueColor)
-//        } else {
-//            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_only_view_", comment: "")
-//            imagePermissionType.image = UIImage(named: "showPasswordNew")?.imageColor(NCBrandColor.shared.shareBlueColor)
-//        }
+        updatePermissionUI()
     }
 
-    // MARK: - Actions
-    @IBAction func touchUpInsideMenu(_ sender: Any) {
-        delegate?.tapMenu(with: tableShare, sender: sender)
-    }
-
-    @IBAction func quickStatusClicked(_ sender: Any) {
-        delegate?.tapQuickStatus(with: tableShare, sender: sender)
-    }
-    
-    @objc func openQuickStatus(_ sender: UIGestureRecognizer) {
-        delegate?.tapQuickStatus(with: tableShare, sender: sender.view ?? sender)
+    private func getTypeString(_ tableShare: tableShareV2) -> String {
+        switch tableShare.shareType {
+        case NKShare.ShareType.federatedCloud.rawValue:
+            return NSLocalizedString("_remote_", comment: "")
+        case NKShare.ShareType.federatedGroup.rawValue:
+            return NSLocalizedString("_remote_group_", comment: "")
+        case NKShare.ShareType.talkConversation.rawValue:
+            return NSLocalizedString("_conversation_", comment: "")
+        default:
+            return ""
+        }
     }
 
     @objc func tapAvatarImage(_ sender: UITapGestureRecognizer) {
         delegate?.showProfile(with: tableShare, sender: sender)
     }
+
+    @IBAction func touchUpInsideMenu(_ sender: Any) {
+        delegate?.tapMenu(with: tableShare, sender: sender)
+    }
+
+    @IBAction func quickStatusClicked(_ sender: Any) {
+        delegate?.quickStatus(with: tableShare, sender: sender)
+    }
 }
 
 protocol NCShareUserCellDelegate: AnyObject {
     func tapMenu(with tableShare: tableShare?, sender: Any)
-    func tapProfileMenu(with tableShare: tableShare?) -> UIMenu?
-    func tapQuickStatus(with tableShare: tableShare?, sender: Any)
+    func showProfile(with tableComment: tableShare?, sender: Any)
+    func quickStatus(with tableShare: tableShare?, sender: Any)
 }
 
 // MARK: - NCSearchUserDropDownCell
@@ -352,7 +355,7 @@ class NCSearchUserDropDownCell: DropDownCell, NCCellProtocol {
 
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var imageStatus: UIImageView!
-    @IBOutlet weak var statusLabel: UILabel!
+    @IBOutlet weak var status: UILabel!
     @IBOutlet weak var imageShareeType: UIImageView!
     @IBOutlet weak var centerTitleConstraint: NSLayoutConstraint!
 
@@ -377,19 +380,21 @@ class NCSearchUserDropDownCell: DropDownCell, NCCellProtocol {
 
     func setupCell(sharee: NKSharee, session: NCSession.Session) {
         let utility = NCUtility()
+//        imageItem.image = NCShareCommon.getImageShareType(shareType: sharee.shareType)
         imageShareeType.image = NCShareCommon.getImageShareType(shareType: sharee.shareType, isDropDown: true)
+        let status = utility.getUserStatus(userIcon: sharee.userIcon, userStatus: sharee.userStatus, userMessage: sharee.userMessage)
 
-        let userStatus = utility.getUserStatus(userIcon: sharee.userIcon,
-                                               userStatus: sharee.userStatus,
-                                               userMessage: sharee.userMessage)
-
-        if let statusImage = userStatus.statusImage {
+        if let statusImage = status.statusImage {
             imageStatus.image = statusImage
             imageStatus.makeCircularBackground(withColor: .systemBackground)
         }
 
-        statusLabel.text = userStatus.statusMessage
-        centerTitleConstraint.constant = (statusLabel.text?.isEmpty == false) ? -5 : 0
+        self.status.text = status.statusMessage
+        if self.status.text?.count ?? 0 > 0 {
+            centerTitleConstraint.constant = -5
+        } else {
+            centerTitleConstraint.constant = 0
+        }
     }
 }
 

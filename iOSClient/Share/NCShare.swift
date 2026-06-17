@@ -36,11 +36,10 @@ class NCShare: UIViewController, NCSharePagingContent {
 
     weak var appDelegate = UIApplication.shared.delegate as? AppDelegate
 
+    public var metadata: tableMetadata!
     public var height: CGFloat = 0
     var controller: NCMainTabBarController?
 
-    public var metadata: tableMetadata!
-    public var height: CGFloat = 0
     let utilityFileSystem = NCUtilityFileSystem()
     let utility = NCUtility()
     let database = NCManageDatabase.shared
@@ -49,8 +48,7 @@ class NCShare: UIViewController, NCSharePagingContent {
 
     var canReshare: Bool {
         guard let metadata = metadata else { return true }
-        return ((metadata.sharePermissionsCollaborationServices & NCPermissions().permissionShareShare) != 0)
-//        return ((metadata.sharePermissionsCollaborationServices & NCSharePermissions.permissionReshareShare) != 0)
+        return ((metadata.sharePermissionsCollaborationServices & NKShare.Permission.share.rawValue) != 0)
     }
 
     var session: NCSession.Session {
@@ -131,6 +129,7 @@ class NCShare: UIViewController, NCSharePagingContent {
 //                    btnContact.alpha = 0
                 }
             } else {
+//                checkSharedWithYou()
             }
 
 
@@ -164,7 +163,7 @@ class NCShare: UIViewController, NCSharePagingContent {
         guard
             let advancePermission = UIStoryboard(name: "NCShare", bundle: nil).instantiateViewController(withIdentifier: "NCShareAdvancePermission") as? NCShareAdvancePermission,
             let navigationController = self.navigationController else { return }
-        self.checkEnforcedPassword(shareType: NCShareCommon.shareTypeLink) { password in
+        self.checkEnforcedPassword(shareType: NKShare.ShareType.publicLink.rawValue) { password in
             advancePermission.networking = self.networking
             advancePermission.share = TransientShare.shareLink(metadata: self.metadata, password: password)
             advancePermission.metadata = self.metadata
@@ -399,16 +398,15 @@ class NCShare: UIViewController, NCSharePagingContent {
     // MARK: - IBAction
 
     @IBAction func searchFieldDidEndOnExit(textField: UITextField) {
-        // https://stackoverflow.com/questions/25471114/how-to-validate-an-e-mail-address-in-swift
-        func isValidEmail(_ email: String) -> Bool {
-
-            let emailRegEx = "[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,64}"
-            let emailPred = NSPredicate(format: "SELF MATCHES %@", emailRegEx)
-            return emailPred.evaluate(with: email)
-        }
+//        // https://stackoverflow.com/questions/25471114/how-to-validate-an-e-mail-address-in-swift
+//        func isValidEmail(_ email: String) -> Bool {
+//
+//            let emailRegEx = "[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,64}"
+//            let emailPred = NSPredicate(format: "SELF MATCHES %@", emailRegEx)
+//            return emailPred.evaluate(with: email)
+//        }
         guard let searchString = textField.text, !searchString.isEmpty else { return }
-//        if searchString.contains("@"), !isValidEmail(searchString) { return }
-        if searchString.contains("@"), !utility.validateEmail(searchString) { return }
+        if searchString.contains("@"), !isValidEmail(searchString) { return }
         networking?.getSharees(searchString: searchString)
     }
     
@@ -424,7 +422,7 @@ class NCShare: UIViewController, NCSharePagingContent {
     
     func checkEnforcedPassword(shareType: Int, completion: @escaping (String?) -> Void) {
         guard capabilities.fileSharingPubPasswdEnforced,
-              shareType == NCShareCommon.shareTypeLink || shareType == NCShareCommon.shareTypeEmail
+              shareType == NKShare.ShareType.publicLink.rawValue || shareType == NKShare.ShareType.email.rawValue
         else { return completion(nil) }
 
         self.present(UIAlertController.password(titleKey: "_enforce_password_protection_", completion: completion), animated: true)
@@ -622,7 +620,7 @@ extension NCShare: NCShareNetworkingDelegate {
             if let shares = existingShares.share, shares.contains(where: {$0.shareWith == sharee.shareWith}) { continue } // do not show already existing sharees
             if metadata.ownerDisplayName == sharee.shareWith { continue } // do not show owner of the share
             var label = sharee.label
-            if sharee.shareType == NCShareCommon.shareTypeTeam {
+            if sharee.shareType == NKShare.ShareType.team.rawValue {
                 label += " (\(sharee.circleInfo), \(sharee.circleOwner))"
             }
 
@@ -765,7 +763,6 @@ extension NCShare: UITableViewDataSource {
             cell.delegate = self
             cell.configure(with: tableShare, at: indexPath, isDirectory: metadata.directory, userId: session.userId)
             return cell
-
         case .links:
             let tableShare = shareLinks[indexPath.row]
             guard let cell = tableView.dequeueReusableCell(withIdentifier: "cellLink", for: indexPath) as? NCShareLinkCell else {
@@ -789,58 +786,11 @@ extension NCShare: UITableViewDataSource {
             }
             cell.delegate = self
             cell.configure(with: tableShare, at: indexPath, isDirectory: metadata.directory, userId: session.userId)
-            cell.buttonMenu.menu = NCContextMenuShare(share: tableShare, isDirectory: metadata.isDirectory, canReshare: canReshare, shareController: self, controller: controller).viewMenu()
+            cell.buttonMenu.menu = NCContextMenuShare(share: tableShare, isDirectory: metadata.directory, canReshare: canReshare, shareController: self, controller: controller).viewMenu()
             cell.buttonMenu.showsMenuAsPrimaryAction = true
             return cell
         }
-    }
 
-        let orderedShares = shares.share?.sorted(by: { $0.date?.compare($1.date as Date? ?? Date()) == .orderedAscending })
-        guard let tableShare = orderedShares?[indexPath.row] else { return UITableViewCell() }
-
-        // LINK, EMAIL
-        if tableShare.shareType == NKShare.ShareType.publicLink.rawValue || tableShare.shareType == NKShare.ShareType.email.rawValue {
-            if let cell = tableView.dequeueReusableCell(withIdentifier: "cellLink", for: indexPath) as? NCShareLinkCell {
-                cell.indexPath = indexPath
-                cell.tableShare = tableShare
-                cell.delegate = self
-                cell.setupCellUI()
-                if !tableShare.label.isEmpty {
-                    cell.labelTitle.text = String(format: NSLocalizedString("_share_linklabel_", comment: ""), tableShare.label)
-                } else {
-                    cell.labelTitle.text = directory ? NSLocalizedString("_share_link_folder_", comment: "") : NSLocalizedString("_share_link_file_", comment: "")
-                }
-                let isEditingAllowed = shareCommon.isEditingEnabled(isDirectory: directory, fileExtension: metadata?.fileExtension ?? "", shareType: tableShare.shareType)
-                if isEditingAllowed || directory || checkIsCollaboraFile() {
-                    cell.btnQuickStatus.isEnabled = true
-                    cell.labelQuickStatus.textColor = NCBrandColor.shared.brand
-                    cell.imageDownArrow.image = UIImage(named: "downArrow")?.imageColor(NCBrandColor.shared.brand)
-                } else {
-                    cell.btnQuickStatus.isEnabled = false
-                    cell.labelQuickStatus.textColor = NCBrandColor.shared.optionItem
-                    cell.imageDownArrow.image = UIImage(named: "downArrow")?.imageColor(NCBrandColor.shared.optionItem)
-                }
-                return cell
-            }
-        } else {
-            // USER / GROUP etc.
-            if let cell = tableView.dequeueReusableCell(withIdentifier: "cellUser", for: indexPath) as? NCShareUserCell {
-                cell.tableShare = tableShare
-                cell.isDirectory = metadata.directory
-                cell.delegate = self
-                cell.setupCellUI(userId: session.userId, session: session, metadata: metadata)
-                let isEditingAllowed = shareCommon.isEditingEnabled(isDirectory: directory, fileExtension: metadata?.fileExtension ?? "", shareType: tableShare.shareType)
-                if isEditingAllowed || checkIsCollaboraFile() {
-                    cell.btnQuickStatus.isEnabled = true
-                } else {
-                    cell.btnQuickStatus.isEnabled = false
-                    cell.labelQuickStatus.textColor = NCBrandColor.shared.optionItem
-                    cell.imageDownArrow.image = UIImage(named: "downArrow")?.imageColor(NCBrandColor.shared.optionItem)
-                }
-                return cell
-            }
-        }
-        return UITableViewCell()
     }
 
     func numberOfRows(in section: Int) -> Int {
@@ -854,6 +804,7 @@ extension NCShare: UITableViewDataSource {
         case .header:
             let headerView = tableView.dequeueReusableHeaderFooterView(withIdentifier: NCShareAdvancePermissionHeader.reuseIdentifier) as? NCShareAdvancePermissionHeader
             headerView?.ocId = metadata.ocId
+            headerView?.shares = self.shares
             headerView?.setupUI(with: metadata, linkCount: shareLinks.count, emailCount: shareEmails.count)
             return headerView
 
@@ -948,21 +899,6 @@ extension NCShare: CNContactPickerDelegate {
         }
     }
 
-//    func showEmailList(arrEmail: [String], sender: Any?) {
-//        let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
-//        
-//        for email in arrEmail {
-//            alert.addAction(UIAlertAction(title: email, style: .default) { _ in
-//                self.searchField?.text = email
-//                self.networking?.getSharees(searchString: email)
-//            })
-//        }
-//    }
-    
-    func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
-        self.keyboardWillHide(notification: Notification(name: Notification.Name("dismiss")))
-    }
-    
     func showEmailList(arrEmail: [String], sender: Any?) {
         var actions = [NCMenuAction]()
         for email in arrEmail {
@@ -980,19 +916,8 @@ extension NCShare: CNContactPickerDelegate {
                 )
             )
         }
-
-        alert.addAction(UIAlertAction(title: NSLocalizedString("_cancel_", comment: ""), style: .cancel))
-
-        // iPad popover support
-        if let popover = alert.popoverPresentationController {
-            popover.sourceView = self.view
-            popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 0, height: 0)
-            popover.permittedArrowDirections = []
-        }
-
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            self.present(alert, animated: true)
-//            self.presentMenu(with: actions)
+            self.presentMenu(with: actions, sender: sender)
         }
     }
 }

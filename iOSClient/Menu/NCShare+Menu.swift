@@ -33,11 +33,11 @@ extension NCShare {
         if share.shareType == NKShare.ShareType.publicLink.rawValue, canReshare {
             actions.append(
                 NCMenuAction(
-                    title: NSLocalizedString("_open_in_", comment: ""),
-                    icon: utility.loadImage(named: "open_file", colors: [NCBrandColor.shared.brandElement]),
+                    title: NSLocalizedString("_share_add_sharelink_", comment: ""),
+                    icon: utility.loadImage(named: "plus", colors: [NCBrandColor.shared.iconImageColor]),
                     sender: sender,
                     action: { _ in
-                        NCShareCommon.copyLink(link: share.url, viewController: self, sender: sender)
+                        self.makeNewLinkShare()
                     }
                 )
             )
