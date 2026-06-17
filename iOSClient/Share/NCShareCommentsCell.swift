@@ -7,7 +7,7 @@ import NextcloudKit
 
 // MARK: - NCShareCommentsCell
 
-class NCShareCommentsCell: UITableViewCell {
+class NCShareCommentsCell: UITableViewCell, NCCellProtocol {
 
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var labelUser: UILabel!
@@ -25,7 +25,7 @@ class NCShareCommentsCell: UITableViewCell {
         get { return index }
         set { index = newValue }
     }
-    var avatarImage: UIImageView? {
+    var avatarImageView: UIImageView? {
         return imageItem
     }
     var fileUser: String? {
@@ -49,24 +49,20 @@ class NCShareCommentsCell: UITableViewCell {
         avatarButton.showsMenuAsPrimaryAction = true
 
         buttonMenu.showsMenuAsPrimaryAction = true
-        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(tapAvatarImage))
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(tapAvatarImage(_:)))
         imageItem?.addGestureRecognizer(tapGesture)
     }
 
-    func configureAvatarMenu() {
-        guard let tableComments = tableComments else {
-            avatarButton.menu = nil
-            return
-        }
-        avatarButton.menu = delegate?.openProfileMenu(with: tableComments)
+    @objc func tapAvatarImage(_ sender: UITapGestureRecognizer) {
+        self.delegate?.showProfile(with: tableComments, sender: sender)
     }
 
-    func configureCommentMenu() {
-        buttonMenu.menu = delegate?.openCommentMenu(with: tableComments)
+    @IBAction func touchUpInsideMenu(_ sender: Any) {
+        delegate?.tapMenu(with: tableComments, sender: sender)
     }
 }
 
 protocol NCShareCommentsCellDelegate: AnyObject {
-    func openCommentMenu(with tableComments: tableComments?) -> UIMenu?
-    func openProfileMenu(with tableComment: tableComments?) -> UIMenu?
+    func tapMenu(with tableComments: tableComments?, sender: Any)
+    func showProfile(with tableComment: tableComments?, sender: Any)
 }
