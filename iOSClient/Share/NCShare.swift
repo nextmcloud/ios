@@ -74,6 +74,8 @@ class NCShare: UIViewController, NCSharePagingContent {
     var shareOthers: [tableShare] = []
     private var cachedHeader: NCShareAdvancePermissionHeader?
     
+//    var sendMail: Bool = false
+    
     // MARK: - View Life Cycle
 
     override func viewDidLoad() {
@@ -238,9 +240,9 @@ class NCShare: UIViewController, NCSharePagingContent {
 
     // MARK: - Notification Center
 
-    @objc func openShareProfile(_ sender: UITapGestureRecognizer) {
-        self.showProfileMenu(userId: metadata.ownerId, session: session, sender: sender.view)
-    }
+//    @objc func openShareProfile(_ sender: UITapGestureRecognizer) {
+//        self.showProfileMenu(userId: metadata.ownerId, session: session, sender: sender.view)
+//    }
 
     private func scrollToTopIfNeeded() {
         if tableView.numberOfSections > 0 && tableView.numberOfRows(inSection: 0) > 0 {
@@ -753,6 +755,10 @@ extension NCShare: UITableViewDataSource {
                 let linkNumber = " \(indexPath.row + 1)"
                 cell.configure(with: tableShare, at: indexPath, isDirectory: metadata.directory, title: linkNumber)
             }
+//            self.sendMail = (tableShare.shareType != NKShare.ShareType.publicLink.rawValue)
+            cell.buttonDetail.menu = NCContextMenuShare(share: tableShare, isDirectory: metadata.isDirectory, canReshare: canReshare, shareController: self, controller: controller).viewMenu()
+            cell.buttonDetail.showsMenuAsPrimaryAction = true
+
             return cell
 
         case .emails:
@@ -762,6 +768,8 @@ extension NCShare: UITableViewDataSource {
             }
             cell.delegate = self
             cell.configure(with: tableShare, at: indexPath, isDirectory: metadata.directory, userId: session.userId)
+            cell.buttonMenu.menu = NCContextMenuShare(share: tableShare, isDirectory: metadata.isDirectory, canReshare: canReshare, shareController: self, controller: controller).viewMenu()
+            cell.buttonMenu.showsMenuAsPrimaryAction = true
             return cell
         case .links:
             let tableShare = shareLinks[indexPath.row]
@@ -900,24 +908,26 @@ extension NCShare: CNContactPickerDelegate {
     }
 
     func showEmailList(arrEmail: [String], sender: Any?) {
-        var actions = [NCMenuAction]()
+        let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+
         for email in arrEmail {
-            actions.append(
-                NCMenuAction(
-                    title: email,
-                    icon: utility.loadImage(named: "email", colors: [NCBrandColor.shared.iconImageColor]),
-                    selected: false,
-                    on: false,
-                    sender: sender,
-                    action: { _ in
-                        self.textField?.text = email
-                        self.networking?.getSharees(searchString: email)
-                    }
-                )
-            )
+            alert.addAction(UIAlertAction(title: email, style: .default) { _ in
+                self.searchField?.text = email
+                self.networking?.getSharees(searchString: email)
+            })
         }
+
+        alert.addAction(UIAlertAction(title: NSLocalizedString("_cancel_", comment: ""), style: .cancel))
+
+        // iPad popover support
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = self.view
+            popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 0, height: 0)
+            popover.permittedArrowDirections = []
+        }
+
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            self.presentMenu(with: actions, sender: sender)
+            self.present(alert, animated: true)
         }
     }
 }

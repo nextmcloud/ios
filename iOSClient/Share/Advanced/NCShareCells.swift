@@ -49,8 +49,7 @@ enum NCUserPermission: CaseIterable, NCPermission {
         case .read: NKShare.Permission.read.rawValue
         case .reshare: NKShare.Permission.share.rawValue
         case .edit: NKShare.Permission.update.rawValue
-        case .create: NKShare.Permission.create.rawValue
-//        case .delete: NKShare.Permission.delete.rawValue
+//        case .create: NKShare.Permission.create.rawValue
         }
     }
 
@@ -64,7 +63,7 @@ enum NCUserPermission: CaseIterable, NCPermission {
 
     static func forDirectoryE2EE(account: String) -> [NCPermission] {
         let capabilities = NCNetworking.shared.capabilities[account] ?? NKCapabilities.Capabilities()
-        if NCGlobal.shared.isE2eeVersion2(capabilities.e2EEApiVersion) {
+        if capabilities.e2EEApiVersion.hasPrefix("2.") {
             return NCUserPermission.allCases
         }
         return []
@@ -79,8 +78,7 @@ enum NCUserPermission: CaseIterable, NCPermission {
         case .read: return NSLocalizedString("_share_can_read_", comment: "")
         case .reshare: return NSLocalizedString("_share_can_reshare_", comment: "")
         case .edit: return NSLocalizedString("_share_can_change_", comment: "")
-        case .create: return NSLocalizedString("_share_can_create_", comment: "")
-//        case .delete: return NSLocalizedString("_share_can_delete_", comment: "")
+//        case .create: return NSLocalizedString("_share_can_create_", comment: "")
         }
     }
 }
@@ -88,7 +86,7 @@ enum NCUserPermission: CaseIterable, NCPermission {
 enum NCLinkEmailPermission: CaseIterable, NCPermission {
     static func forDirectoryE2EE(account: String) -> [any NCPermission] {
         let capabilities = NCNetworking.shared.capabilities[account] ?? NKCapabilities.Capabilities()
-        if NCGlobal.shared.isE2eeVersion2(capabilities.e2EEApiVersion) {
+        if capabilities.e2EEApiVersion.hasPrefix("2.") {
             return NCUserPermission.allCases
         }
         return []

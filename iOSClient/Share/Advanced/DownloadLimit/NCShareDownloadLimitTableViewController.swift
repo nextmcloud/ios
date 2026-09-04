@@ -85,7 +85,6 @@ class NCShareDownloadLimitTableViewController: UITableViewController {
         // Configure numeric keyboard and add Done accessory
         limitTextField.keyboardType = .numberPad
         limitTextField.inputAccessoryView = makeNumberPadAccessoryToolbar()
-
     }
 
     @IBAction func switchDownloadLimit(_ sender: UISwitch) {

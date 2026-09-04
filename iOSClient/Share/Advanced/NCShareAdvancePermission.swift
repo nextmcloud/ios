@@ -4,7 +4,7 @@
 
 import UIKit
 import NextcloudKit
-import SVGKit
+//import SVGKit
 import CloudKit
 import XLForm
 
@@ -56,14 +56,14 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
     }()
     static let displayDateFormat = "dd. MMM. yyyy"
     var permission: Int?
-    
+
     ///
     /// Default value for limits as possibly provided by the server capabilities.
     ///
     var defaultLimit: Int {
         NCCapabilities.shared.getCapabilities(account: metadata.account).capabilityFileSharingDownloadLimitDefaultLimit
     }
-    
+
     override func viewDidLoad() {
         super.viewDidLoad()
         self.shareConfig = NCShareConfig(parentMetadata: metadata, share: share)
@@ -88,7 +88,6 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
                 }
             }
         }
-
 
         // Only persisted shares have tokens which are provided by the server.
         // A download limit requires a token to exist.
@@ -157,7 +156,7 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
         headerView.shares = self.shares
         headerView.setupUI(with: metadata, linkCount: shareLinks.count, emailCount: shareEmails.count)
 
-        let container = UIView(frame: CGRect(x: 0, y: 0, width: view.frame.width, height: 220))
+        let container = UIView(frame: CGRect(x: 0, y: 0, width: view.frame.width, height: 200))
         container.addSubview(headerView)
         headerView.translatesAutoresizingMaskIntoConstraints = false
         headerView.topAnchor.constraint(equalTo: container.topAnchor).isActive = true
@@ -226,6 +225,7 @@ class NCShareAdvancePermission: UITableViewController, NCShareAdvanceFotterDeleg
         guard let cellConfig = cellConfig as? NCAdvancedPermission else {
             cellConfig.didSelect(for: share)
             tableView.reloadData()
+            self.refreshHeaderView()
             return
         }
 
