@@ -564,7 +564,7 @@ extension NCManageDatabase {
             }
         }
     }
-    
+
     func deleteMetadataOcIds(_ ocIds: [String]) {
         do {
             let realm = try Realm()
@@ -577,6 +577,7 @@ extension NCManageDatabase {
 
         }
     }
+<<<<<<< HEAD
 
     func deleteMetadataOcIds(_ ocIds: [String]) {
         do {
@@ -661,6 +662,9 @@ extension NCManageDatabase {
         } ?? false
     }
 
+=======
+    
+>>>>>>> 4c239127 (NMC 1984 - Privacy policy customisation changes added for v11.0.0)
     func replaceMetadataAsync(ocId: String, metadata: tableMetadata) async {
         let detached = metadata.detachedCopy()
 
