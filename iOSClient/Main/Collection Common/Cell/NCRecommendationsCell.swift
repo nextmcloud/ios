@@ -13,6 +13,7 @@ protocol NCRecommendationsCellDelegate: AnyObject {
 class NCRecommendationsCell: UICollectionViewCell {
     @IBOutlet weak var image: UIImageView!
     @IBOutlet weak var labelFilename: NCFilenameUILabel!
+    @IBOutlet weak var labelExtensionFilename: UILabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var buttonMore: NCMenuButton!
 
@@ -23,7 +24,7 @@ class NCRecommendationsCell: UICollectionViewCell {
 
     var metadata: tableMetadata? {
         didSet {
-            delegate?.contextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
+            delegate?.openContextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
         }
     }
 
@@ -64,18 +65,21 @@ class NCRecommendationsCell: UICollectionViewCell {
         metadata = nil
         image.image = nil
         labelFilename.text = ""
+        labelExtensionFilename.text = ""
+        labelExtensionFilename.isHidden = true
         labelInfo.text = ""
 
 
         labelFilename.font = .callout()
         labelFilename.adjustsFontForContentSizeCategory = true
+        labelExtensionFilename.font = .callout()
+        labelExtensionFilename.adjustsFontForContentSizeCategory = true
 
         labelInfo.font = .footnote()
         labelInfo.adjustsFontForContentSizeCategory = true
 
         buttonMore.menu = nil
         buttonMore.showsMenuAsPrimaryAction = true
-        contentView.bringSubviewToFront(buttonMore)
     }
 
     func setImageCorner(withBorder: Bool) {
