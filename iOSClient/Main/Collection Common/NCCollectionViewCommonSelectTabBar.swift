@@ -35,6 +35,11 @@ class NCCollectionViewCommonSelectTabBar: ObservableObject {
     @Published var metadatas: [tableMetadata] = []
     @Published var isAnyEncrypted = false
 
+    var isFilesLockCapabilityEnabled: Bool {
+        let capabilities = NCNetworking.shared.capabilities[controller?.account ?? ""] ?? NKCapabilities.Capabilities()
+        return !capabilities.filesLockVersion.isEmpty
+    }
+
     init(controller: NCMainTabBarController? = nil, viewController: UIViewController, delegate: NCCollectionViewCommonSelectTabBarDelegate? = nil) {
         guard let controller else {
             return
@@ -75,6 +80,7 @@ class NCCollectionViewCommonSelectTabBar: ObservableObject {
         }
 
         controller.hide()
+
         NotificationCenter.default.post(name: Notification.Name("NCSelectionModeDidBegin"), object: nil)
 
         NotificationCenter.default.post(name: Notification.Name("NCSelectionModeDidBegin"), object: nil)
@@ -95,11 +101,14 @@ class NCCollectionViewCommonSelectTabBar: ObservableObject {
         }
 
         hostingController.view.isHidden = true
+        
         NotificationCenter.default.post(name: Notification.Name("NCSelectionModeDidEnd"), object: nil)
+
         controller.show()
     }
 
     func update(fileSelect: [String], metadatas: [tableMetadata]? = nil, userId: String? = nil) {
+        
         if let metadatas {
             isAnyOffline = false
             canSetAsOffline = true
@@ -110,25 +119,25 @@ class NCCollectionViewCommonSelectTabBar: ObservableObject {
             canUnlock = true
             isAnyEncrypted = false
             self.metadatas = metadatas
-            
+
             for metadata in metadatas {
                 if metadata.directory {
                     isAnyDirectory = true
                 } else {
                     isAllDirectory = false
                 }
-                
+
                 if !metadata.canSetAsAvailableOffline {
                     canSetAsOffline = false
                 }
-                
+
                 if metadata.lock {
                     isAnyLocked = true
                     if metadata.lockOwner != userId {
                         canUnlock = false
                     }
                 }
-                
+
                 // If any selected item is end-to-end encrypted, mark it so we can hide copy/move
                 if metadata.isDirectoryE2EE || metadata.e2eEncrypted {
                     isAnyEncrypted = true
@@ -150,8 +159,8 @@ class NCCollectionViewCommonSelectTabBar: ObservableObject {
                     isAnyOffline = localFile.offline
                 } // else: file is not offline, continue
             }
-            let capabilities = NCNetworking.shared.capabilities[controller?.account ?? ""] ?? NKCapabilities.Capabilities()
-            enableLock = !isAnyDirectory && canUnlock && !capabilities.filesLockVersion.isEmpty
+            // let capabilities = NCNetworking.shared.capabilities[controller?.account ?? ""] ?? NKCapabilities.Capabilities()
+            enableLock = !isAnyDirectory && canUnlock && isFilesLockCapabilityEnabled
         }
         self.isSelectedEmpty = fileSelect.isEmpty
     }
@@ -170,8 +179,7 @@ struct NCCollectionViewCommonSelectTabBarView: View {
                     tabBarSelect.delegate?.share()
                 } label: {
                     Image(systemName: "square.and.arrow.up")
-                        .font(Font.system(.body).weight(.light))
-                        .imageScale(sizeClass == .compact ? .medium : .large)
+                        .font(.icon(23))
                 }
                 .tint(Color(NCBrandColor.shared.iconImageColor))
                 .frame(maxWidth: .infinity)
@@ -181,20 +189,17 @@ struct NCCollectionViewCommonSelectTabBarView: View {
                     tabBarSelect.delegate?.move()
                 } label: {
                     Image(systemName: "rectangle.portrait.and.arrow.right")
-                        .font(Font.system(.body).weight(.light))
-                        .imageScale(sizeClass == .compact ? .medium : .large)
+                        .font(.icon(23))
                 }
                 .tint(Color(NCBrandColor.shared.iconImageColor))
                 .frame(maxWidth: .infinity)
                 .disabled(tabBarSelect.isSelectedEmpty || tabBarSelect.isAnyEncrypted)
-//                .opacity(tabBarSelect.isAnyEncrypted ? 0 : 1)
 
                 Button {
                     tabBarSelect.delegate?.delete()
                 } label: {
                     Image(systemName: "trash")
-                        .font(Font.system(.body).weight(.light))
-                        .imageScale(sizeClass == .compact ? .medium : .large)
+                        .font(.icon(23))
                 }
                 .tint(.red)
                 .frame(maxWidth: .infinity)
@@ -208,10 +213,16 @@ struct NCCollectionViewCommonSelectTabBarView: View {
 
                         if !tabBarSelect.canSetAsOffline && !tabBarSelect.isAnyOffline {
                             Text(NSLocalizedString("_e2ee_set_as_offline_", comment: ""))
+                                .cappedFont(.body, maxDynamicType: .accessibility2)
                         }
                     })
                     .disabled(!tabBarSelect.isAnyOffline && (!tabBarSelect.canSetAsOffline || tabBarSelect.isSelectedEmpty))
 
+                    if tabBarSelect.isFilesLockCapabilityEnabled {
+                        Button(action: {
+                            tabBarSelect.delegate?.lock(isAnyLocked: tabBarSelect.isAnyLocked)
+                        }, label: {
+                            Label(NSLocalizedString(tabBarSelect.isAnyLocked ? "_unlock_" : "_lock_", comment: ""), systemImage: tabBarSelect.isAnyLocked ? "lock.open" : "lock")
                     // NMC-5295 - iOS v10.2.2.3 - File Browser: Remove "file lock" feature from menu
                     // lock menu entry is not available. not supported by magentacloud
 //                    Button(action: {
@@ -225,6 +236,13 @@ struct NCCollectionViewCommonSelectTabBarView: View {
 //                    })
 //                    .disabled(!tabBarSelect.enableLock || tabBarSelect.isSelectedEmpty)
 
+                            if !tabBarSelect.enableLock {
+                                Text(NSLocalizedString("_lock_no_permissions_selected_", comment: ""))
+                                    .cappedFont(.body, maxDynamicType: .accessibility2)
+                            }
+                        })
+                        .disabled(!tabBarSelect.enableLock || tabBarSelect.isSelectedEmpty)
+                    }
                     Button(action: {
                         tabBarSelect.delegate?.selectAll()
                     }, label: {
@@ -232,8 +250,7 @@ struct NCCollectionViewCommonSelectTabBarView: View {
                     })
                 } label: {
                     Image(systemName: "ellipsis.circle")
-                        .font(Font.system(.body).weight(.light))
-                        .imageScale(sizeClass == .compact ? .medium : .large)
+                        .font(.icon(23))
                 }
                 .tint(Color(NCBrandColor.shared.iconImageColor))
                 .frame(maxWidth: .infinity)
