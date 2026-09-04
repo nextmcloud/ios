@@ -6,7 +6,10 @@ extension NCCollectionViewCommon: NCListCellDelegate, NCGridCellDelegate, NCPhot
     func contextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any) {
         Task {
             guard let metadata else { return }
-            button.menu = NCContextMenu(metadata: metadata, viewController: self, sceneIdentifier: self.sceneIdentifier, sender: sender).viewMenu()
+            button.menu = NCContextMenuMain(metadata: metadata,
+                                            viewController: self,
+                                            controller: self.controller,
+                                            sender: sender).viewMenu()
         }
         let ocId = metadata.ocId
         let account = metadata.account
@@ -33,7 +36,7 @@ extension NCCollectionViewCommon: NCListCellDelegate, NCGridCellDelegate, NCPhot
     func tapShareListItem(with metadata: tableMetadata?, button: UIButton, sender: Any) {
         Task {
             guard let metadata else { return }
-            NCCreate().createShare(viewController: self, metadata: metadata, page: .sharing)
+            NCCreate().createShare(controller: self.controller, metadata: metadata, page: .sharing)
         }
     }
 }
