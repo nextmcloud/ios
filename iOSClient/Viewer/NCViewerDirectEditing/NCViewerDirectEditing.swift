@@ -135,7 +135,7 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             navigationItem.leftBarButtonItem = backButton
         }
 
-        // Prevent back navigation gesture of iOS >= 26 as that can cause unintended swipe backs
+        // Prevent back navigation gesture of iOS/iPadOS >= 26 as that will interfere with the possibility to mark text in onlyoffice
         if #available(iOS 26.0, *) {
             navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = false
         }
