@@ -70,10 +70,11 @@ extension NCCollectionViewCommon: SwipeCollectionViewCellDelegate {
             self.viewController.present(alertController, animated: true, completion: nil)
         }
         deleteAction.image = UIImage.init(systemName: "trash")
+            let alertController = UIAlertController.deleteFileOrFolder(titleString: titleDelete + "?", message: message, canDeleteServer: !metadata.lock, selectedMetadatas: [metadata], indexPaths: self.selectIndexPaths) { _ in }
 
             self.viewController.present(alertController, animated: true, completion: nil)
         }
-        deleteAction.image = UIImage.init(systemName: "trash")
+        deleteAction.image = .init(systemName: "trash")
         deleteAction.style = .destructive
         deleteAction.transitionDelegate = scaleTransition
         deleteAction.hidesWhenSelected = true

@@ -36,7 +36,7 @@ extension NCCollectionViewCommon: NCListCellDelegate, NCGridCellDelegate, NCPhot
     func tapShareListItem(with metadata: tableMetadata?, button: UIButton, sender: Any) {
         Task {
             guard let metadata else { return }
-            NCCreate().createShare(viewController: self, metadata: metadata, page: .sharing)
+            NCCreate().createShare(controller: self.controller, metadata: metadata, page: .sharing)
         }
     }
 }

@@ -13,10 +13,7 @@ class NCFiles: NCCollectionViewCommon {
         (navigationController as? NCFilesNavigationController)?.personalFilesOnly ?? false
     }
 
-
     internal var fileNameBlink: String?
-    internal var fileNameOpen: String?
-
     internal var lastOffsetY: CGFloat = 0
     internal var lastScrollTime: TimeInterval = 0
     internal var accumulatedScrollDown: CGFloat = 0
@@ -185,7 +182,6 @@ class NCFiles: NCCollectionViewCommon {
             // Plus Menu reload
             await self.mainNavigationController?.menuPlus?.create(session: session)
 
-
         Task {
             // Plus Menu reload
             let capabilities = await database.getCapabilities(account: self.session.account) ?? NKCapabilities.Capabilities()
@@ -214,7 +210,6 @@ class NCFiles: NCCollectionViewCommon {
             await NCNetworking.shared.networkingTasks.cancel(identifier: "\(self.serverUrl)_NCFiles")
         }
         fileNameBlink = nil
-        fileNameOpen = nil
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -367,28 +362,11 @@ class NCFiles: NCCollectionViewCommon {
             startSyncMetadata(metadatas: self.dataSource.getMetadatas())
         }
 
-        Task {
-            await networking.networkingTasks.cancel(identifier: "\(self.serverUrl)_NCFiles")
-        }
+        await networking.networkingTasks.cancel(identifier: "\(self.serverUrl)_NCFiles")
 
         guard !isSearchingMode else {
             await self.search()
             return
-        }
-
-        func downloadMetadata(_ metadata: tableMetadata) async -> Bool {
-            let fileSize = utilityFileSystem.fileProviderStorageSize(metadata.ocId,
-                                                                     fileName: metadata.fileNameView,
-                                                                     userId: metadata.userId,
-                                                                     urlBase: metadata.urlBase)
-            guard fileSize > 0 else { return false }
-
-            if let tblLocalFile = await database.getTableLocalFileAsync(predicate: NSPredicate(format: "ocId == %@", metadata.ocId)) {
-                if tblLocalFile.etag != metadata.etag {
-                    return true
-                }
-            }
-            return false
         }
 
         let resultsReadFolder = await networkReadFolderAsync(serverUrl: self.serverUrl, forced: forced)
@@ -399,7 +377,7 @@ class NCFiles: NCCollectionViewCommon {
         let metadatasForDownload: [tableMetadata] = resultsReadFolder.metadatas ?? self.dataSource.getMetadatas()
         Task.detached(priority: .utility) {
             for metadata in metadatasForDownload where !metadata.directory {
-                if await downloadMetadata(metadata) {
+                if await self.downloadMetadata(metadata) {
                     if let metadata = await self.database.setMetadataSessionInWaitDownloadAsync(ocId: metadata.ocId,
                                                                                                 session: NCNetworking.shared.sessionDownload,
                                                                                                 selector: NCGlobal.shared.selectorDownloadFile,
@@ -413,9 +391,27 @@ class NCFiles: NCCollectionViewCommon {
         await self.reloadDataSource()
     }
 
+    private func downloadMetadata(_ metadata: tableMetadata) async -> Bool {
+        let fileSize = utilityFileSystem.fileProviderStorageSize(metadata.ocId,
+                                                                 fileName: metadata.fileNameView,
+                                                                 userId: metadata.userId,
+                                                                 urlBase: metadata.urlBase)
+        guard fileSize > 0 else {
+            return false
+        }
+
+        if let tblLocalFile = await database.getTableLocalFileAsync(predicate: NSPredicate(format: "ocId == %@", metadata.ocId)) {
+            if tblLocalFile.etag != metadata.etag {
+                return true
+            }
+        }
+        return false
+    }
+
     private func networkReadFolderAsync(serverUrl: String, forced: Bool) async -> (metadatas: [tableMetadata]?, error: NKError, reloadRequired: Bool) {
         var reloadRequired: Bool = false
-        let resultsReadFile = await NCNetworking.shared.readFileAsync(serverUrlFileName: serverUrl, account: session.account) { task in
+        let account = session.account
+        let resultsReadFile = await NCNetworking.shared.readFileAsync(serverUrlFileName: serverUrl, account: account) { task in
             Task {
                 await NCNetworking.shared.networkingTasks.track(identifier: "\(self.serverUrl)_NCFiles", task: task)
             }
@@ -433,12 +429,12 @@ class NCFiles: NCCollectionViewCommon {
         let e2eEncrypted = metadata.e2eEncrypted
         let ocId = metadata.ocId
 
-        await self.database.updateDirectoryRichWorkspaceAsync(metadata.richWorkspace, account: resultsReadFile.account, serverUrl: serverUrl)
+        await self.database.updateDirectoryRichWorkspaceAsync(metadata.richWorkspace, account: account, serverUrl: serverUrl)
         let tableDirectory = await self.database.getTableDirectoryAsync(ocId: metadata.ocId)
 
         // Verify LivePhoto
         //
-        reloadRequired = await networking.setLivePhoto(account: resultsReadFile.account)
+        reloadRequired = await networking.setLivePhoto(account: account)
         await NCManageDatabase.shared.deleteLivePhotoError()
 
         let shouldSkipUpdate: Bool = (
@@ -456,9 +452,11 @@ class NCFiles: NCCollectionViewCommon {
         startGUIGetServerData()
 
         let options = NKRequestOptions(timeout: 180)
-        let (account, metadataFolder, metadatas, error) = await NCNetworking.shared.readFolderAsync(serverUrl: serverUrl,
-                                                                                                    account: session.account,
-                                                                                                    options: options) { task in
+        let resultsReadFolder = await NCNetworking.shared.readFolderAsync(
+            serverUrl: serverUrl,
+            account: account,
+            options: options
+        ) { task in
             Task {
                 await NCNetworking.shared.networkingTasks.track(identifier: "\(self.serverUrl)_NCFiles", task: task)
             }
@@ -471,14 +469,21 @@ class NCFiles: NCCollectionViewCommon {
             }
         }
 
-        guard error == .success else {
-            return(nil, error, reloadRequired)
+        guard resultsReadFolder.error == .success else {
+            return(nil, resultsReadFolder.error, reloadRequired)
         }
         reloadRequired = true
 
         if let metadataFolder {
             self.metadataFolder = metadataFolder.detachedCopy()
             self.richWorkspaceText = metadataFolder.richWorkspace
+        }
+
+        guard e2eEncrypted,
+              let metadatas = resultsReadFolder.metadatas,
+              NCPreferences().isEndToEndEnabled(account: account),
+              await !NCNetworkingE2EE().isInUpload(account: account, serverUrl: serverUrl) else {
+            return(resultsReadFolder.metadatas, resultsReadFolder.error, reloadRequired)
         }
 
         //
@@ -502,7 +507,6 @@ class NCFiles: NCCollectionViewCommon {
 
         nkLog(tag: self.global.logTagE2EE, message: "Get metadata with error: \(resultsE2eeGetMetadata.error.errorCode)")
         nkLog(tag: self.global.logTagE2EE, message: "Get metadata with metadata: \(resultsE2eeGetMetadata.e2eMetadata ?? \"\"), signature: \(resultsE2eeGetMetadata.signature ?? \"\"), version \(resultsE2eeGetMetadata.version ?? \"\")", minimumLogLevel: .verbose)
-
         guard resultsE2eeGetMetadata.error == .success,
               let e2eMetadata = resultsE2eeGetMetadata.e2eMetadata,
               let version = resultsE2eeGetMetadata.version else {
@@ -528,7 +532,7 @@ class NCFiles: NCCollectionViewCommon {
 
         if error == .success {
             let capabilities = await NKCapabilities.shared.getCapabilities(for: self.session.account)
-            if version == "v1", NCGlobal.shared.isE2eeVersion2(capabilities.e2EEApiVersion) {
+            if version == "v1", capabilities.e2EEApiVersion.hasPrefix("2.") {
                 await showInfoBanner(windowScene: windowScene, text: "Conversion metadata v1 to v2 required, please wait...")
                 nkLog(tag: self.global.logTagE2EE, message: "Conversion v1 to v2")
                 NCActivityIndicator.shared.start()
@@ -542,7 +546,7 @@ class NCFiles: NCCollectionViewCommon {
         } else {
             // Client Diagnostic
             await self.database.addDiagnosticAsync(account: account, issue: NCGlobal.shared.diagnosticIssueE2eeErrors)
-            await showErrorBanner(windowScene: windowScene, text: errorDecodeMetadata.errorDescription, errorCode: errorDecodeMetadata.errorCode)
+            await showErrorBanner(windowScene: windowScene, text: error.errorDescription, errorCode: error.errorCode)
         }
 
         return (metadatas, error, reloadRequired)
@@ -648,14 +652,9 @@ class NCFiles: NCCollectionViewCommon {
         return returnError
     }
 
-    func openFile(fileName: String?) {
-        if let fileName = fileName, let metadata = database.getMetadata(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@ AND fileName == %@", session.account, self.serverUrl, fileName)) {
-            let indexPath = self.dataSource.getIndexPathMetadata(ocId: metadata.ocId)
-            if let indexPath = indexPath {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    self.collectionView(self.collectionView, didSelectItemAt: indexPath)
-                }
-            }
+    func open(metadata: tableMetadata?) async {
+        guard let metadata else {
+            return
         }
         await didSelectMetadata(metadata, withOcIds: false)
     }
@@ -691,4 +690,3 @@ class NCFiles: NCCollectionViewCommon {
 //        }
     }
 }
-

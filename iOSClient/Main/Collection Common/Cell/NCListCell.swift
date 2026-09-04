@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2018 Marino Faggiana
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Foundation
 import UIKit
+import NextcloudKit
 
 protocol NCListCellDelegate: AnyObject {
     func openContextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any)
@@ -19,11 +21,9 @@ class NCListCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
     @IBOutlet weak var imageLocal: UIImageView!
 
     @IBOutlet weak var labelTitle: NCFilenameUILabel!
-
     @IBOutlet weak var labelInfo: UILabel!
-    @IBOutlet weak var labelInfoSeparator: UILabel!
     @IBOutlet weak var labelSubinfo: UILabel!
-
+    @IBOutlet weak var labelInfoSeparator: UILabel!
     @IBOutlet weak var tag1: PaddedAndBorderedLabel!
     @IBOutlet weak var tag2: PaddedAndBorderedLabel!
     @IBOutlet weak var tagMore: PaddedAndBorderedLabel!
@@ -35,12 +35,9 @@ class NCListCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
     @IBOutlet weak var moreContainer: UIView!
 
     @IBOutlet weak var separator: UIView!
-    @IBOutlet weak var tag0: UILabel!
-    @IBOutlet weak var tag1: UILabel!
 
     @IBOutlet weak var imageItemLeftConstraint: NSLayoutConstraint!
     @IBOutlet weak var separatorHeightConstraint: NSLayoutConstraint!
-    @IBOutlet weak var titleTrailingConstraint: NSLayoutConstraint!
 
     weak var delegate: NCListCellDelegate?
 
@@ -51,48 +48,24 @@ class NCListCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
     // Cell Protocol
     var metadata: tableMetadata? {
         didSet {
-            delegate?.contextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
+            delegate?.openContextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
         }
     }
-
-    var avatarImageView: UIImageView? {
-        return imageShared
-    }
-    var previewImageView: UIImageView? {
+    var previewImg: UIImageView? {
         get { return imageItem }
         set { imageItem = newValue }
     }
-    var title: UILabel? {
-        get { return labelTitle }
-        set { labelTitle = newValue }
-    }
-    var info: UILabel? {
-        get { return labelInfo }
-        set { labelInfo = newValue }
-    }
-    var subInfo: UILabel? {
-        get { return labelSubinfo }
-        set { labelSubinfo = newValue }
-    }
-    var statusImageView: UIImageView? {
-        get { return imageStatus }
-        set { imageStatus = newValue }
-    }
-    var localImageView: UIImageView? {
+    var localImg: UIImageView? {
         get { return imageLocal }
         set { imageLocal = newValue }
     }
-    var favoriteImageView: UIImageView? {
-        get { return imageFavorite }
-        set { imageFavorite = newValue }
+    var statusImg: UIImageView? {
+        get { return imageStatus }
+        set { imageStatus = newValue }
     }
-    var shareImageView: UIImageView? {
-        get { return imageShared }
-        set { imageShared = newValue }
-    }
-    var separatorView: UIView? {
-        get { return separator }
-        set { separator = newValue }
+    var infoLbl: UILabel? {
+        get { return labelInfo }
+        set { labelInfo = newValue }
     }
 
     override var accessibilityIdentifier: String? {
@@ -116,6 +89,7 @@ class NCListCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
 
     override func prepareForReuse() {
         super.prepareForReuse()
+
         initCell()
         allowSelectionOverride = nil
     }
@@ -133,15 +107,6 @@ class NCListCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
         imageFavorite.image = nil
         favoriteOutlineView?.isHidden = true
         imageLocal.image = nil
-        labelTitle.text = ""
-        labelInfo.text = ""
-        labelSubinfo.text = ""
-        imageShared.image = nil
-        imageMore.image = nil
-        separatorHeightConstraint.constant = 0.5
-        tag0.text = ""
-        tag1.text = ""
-        titleTrailingConstraint.constant = 90
 
         buttonShared.setImage(nil, for: .normal)
         buttonShared.imageEdgeInsets = .zero
@@ -234,31 +199,21 @@ class NCListCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
         return result
     }
 
-    func titleInfoTrailingFull() {
-        titleTrailingConstraint.constant = 10
-    }
-
     func setButtonMore(image: UIImage) {
-        imageMore.image = image
-    }
-
-    func hideButtonMore(_ status: Bool) {
-        imageMore.isHidden = status
-        buttonMore.isHidden = status
+        buttonMore.setImage(image, for: .normal)
     }
 
     func hideButtonShare(_ status: Bool) {
-        imageShared.isHidden = status
         buttonShared.isHidden = status
+        shareContainer.isHidden = status
     }
 
-    func selected(_ status: Bool, isEditMode: Bool) {
-        // E2EE - remove encrypt folder selection
-        if let metadata = NCManageDatabase.shared.getMetadataFromOcId(self.metadata?.ocId), metadata.e2eEncrypted {
-            imageSelect.isHidden = true
-        } else {
-            imageSelect.isHidden = isEditMode ? false : true
-        }
+    func setButtonsHidden(_ hidden: Bool) {
+        buttonShared.isHidden = hidden
+        buttonMore.isHidden = hidden
+        shareContainer.isHidden = hidden
+        moreContainer.isHidden = hidden
+    }
 
     func selected(_ status: Bool, isEditMode: Bool, color: UIColor) {
         // Determine allowance from override set by data source (defaults to true if not provided)
@@ -276,10 +231,14 @@ class NCListCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
             imageMore.isHidden = true
             buttonShared.isHidden = true
             buttonMore.isHidden = true
+            shareContainer.isHidden = true
+            moreContainer.isHidden = true
             accessibilityCustomActions = nil
         } else {
             buttonShared.isHidden = false
             buttonMore.isHidden = false
+            shareContainer.isHidden = false
+            moreContainer.isHidden = false
             backgroundView = nil
         }
 
@@ -290,11 +249,11 @@ class NCListCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
             blurEffectView?.backgroundColor = .lightGray
             blurEffectView?.frame = self.bounds
             blurEffectView?.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            imageSelect.image = NCImageCache.shared.getImageCheckedYes()
+            imageSelect.image = NCImageCache.shared.getImageCheckedYes(color: color)
             backgroundView = blurEffectView
             separator.isHidden = true
         } else {
-            imageSelect.image = NCImageCache.shared.getImageCheckedNo()
+            imageSelect.image = NCImageCache.shared.getImageCheckedNo(color: color)
             backgroundView = nil
             separator.isHidden = false
         }
@@ -310,28 +269,69 @@ class NCListCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
         accessibilityValue = value
     }
 
-    func setTags(tags: [String]) {
+    func setTags(tags: [tableMetadataTag]) {
+        applyDefaultTagBorderStyle()
+
         if tags.isEmpty {
-            tag0.isHidden = true
             tag1.isHidden = true
+            tag2.isHidden = true
+            tagMore.isHidden = true
             labelInfo.isHidden = false
             labelSubinfo.isHidden = false
-//            labelInfoSeparator.isHidden = false
+            labelInfoSeparator.isHidden = false
         } else {
-            tag0.isHidden = false
-            tag1.isHidden = true
             labelInfo.isHidden = true
             labelSubinfo.isHidden = true
-//            labelInfoSeparator.isHidden = true
+            labelInfoSeparator.isHidden = true
 
-            if let tag = tags.first {
-                tag0.text = tag
-                if tags.count > 1 {
-                    tag1.isHidden = false
-                    tag1.text = "+\(tags.count - 1)"
-                }
+            tag1.isHidden = true
+            tag2.isHidden = true
+            tagMore.isHidden = true
+
+            if tags.count >= 1 {
+                let firstTag = tags[0]
+                tag1.isHidden = false
+                tag1.text = firstTag.name
+                applyTagBorderStyle(tag1, colorHex: firstTag.color)
+            }
+            if tags.count >= 2 {
+                let secondTag = tags[1]
+                tag2.isHidden = false
+                tag2.text = secondTag.name
+                applyTagBorderStyle(tag2, colorHex: secondTag.color)
+            }
+            if tags.count > 2 {
+                tagMore.isHidden = false
+                tagMore.text = "+\(tags.count - 2)"
             }
         }
+
+    }
+
+    private func applyDefaultTagBorderStyle() {
+        tag1.backgroundColor = .clear
+        tag2.backgroundColor = .clear
+        tagMore.backgroundColor = .clear
+        tag1.borderColor = .systemGray5
+        tag2.borderColor = .systemGray5
+        tagMore.borderColor = .systemGray5
+        tag1.textColor = .systemGray
+        tag2.textColor = .systemGray
+        tagMore.textColor = .systemGray
+        tag1.setNeedsDisplay()
+        tag2.setNeedsDisplay()
+        tagMore.setNeedsDisplay()
+    }
+
+    private func applyTagBorderStyle(_ label: PaddedAndBorderedLabel, colorHex: String?) {
+        guard let colorHex, let color = UIColor(hex: colorHex) else {
+            return
+        }
+
+        label.backgroundColor = .clear
+        label.borderColor = color
+        label.textColor = color
+        label.setNeedsDisplay()
     }
 
     func setIconOutlines() {
@@ -343,7 +343,7 @@ class NCListCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
         if imageFavorite.image != nil, favoriteOutlineView == nil {
             let outlineView = UIImageView()
             outlineView.translatesAutoresizingMaskIntoConstraints = false
-            outlineView.image = UIImage(systemName: "star.fill")
+            outlineView.image = UIImage(systemName: "star")
             outlineView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 16, weight: .thin)
             outlineView.tintColor = .systemBackground
 
@@ -493,6 +493,7 @@ extension NCCollectionViewCommon {
 
         cell.setBidiSafeFilename(metadata.fileNameView, isDirectory: metadata.directory, titleLabel: cell.labelTitle, extensionLabel: cell.labelExtension)
 
+        // Accessibility [shared] if metadata.ownerId != appDelegate.userId, appDelegate.account == metadata.account {
         if metadata.ownerId != metadata.userId {
             a11yValues.append(NSLocalizedString("_shared_with_you_by_", comment: "") + " " + metadata.ownerDisplayName)
         }
@@ -502,6 +503,8 @@ extension NCCollectionViewCommon {
         } else {
             cellMainFile(cell: cell, metadata: metadata, a11yValues: &a11yValues)
         }
+
+
 
         if metadata.favorite {
             cell.imageFavorite?.image = imageCache.getImageFavorite()
@@ -549,6 +552,8 @@ extension NCCollectionViewCommon {
             cell.setButtonsHidden(true)
         }
 
+
+
         if collectionView.numberOfItems(inSection: indexPath.section) == indexPath.row + 1 || isSearchingMode {
             cell.separator?.isHidden = true
         } else {
@@ -570,6 +575,8 @@ extension NCCollectionViewCommon {
         if isSearchingMode {
             cell.labelInfoSeparator.isHidden = true
         }
+
+
 
         if metadata.name != global.appName {
             cell.setButtonsHidden(true)

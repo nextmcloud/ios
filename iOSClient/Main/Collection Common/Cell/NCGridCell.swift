@@ -2,12 +2,15 @@
 // SPDX-FileCopyrightText: 2018 Marino Faggiana
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Foundation
 import UIKit
+import NextcloudKit
+import RealmSwift
 
 protocol NCGridCellDelegate: AnyObject {
     func openContextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any)
     func onMenuIntent(with metadata: tableMetadata?)
-    func contextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any)
+    func openContextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any)
 }
 
 class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainProtocol {
@@ -33,39 +36,27 @@ class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
     weak var delegate: NCGridCellDelegate?
     fileprivate var allowSelectionOverride: Bool?
 
+    // Cell Protocol
     var metadata: tableMetadata? {
         didSet {
-            delegate?.contextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
+            delegate?.openContextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
         }
     }
-
-    var previewImageView: UIImageView? {
+    var previewImg: UIImageView? {
         get { return imageItem }
         set { imageItem = newValue }
     }
-    var title: UILabel? {
-        get { return labelTitle }
-        set { labelTitle = newValue }
-    }
-    var info: UILabel? {
-        get { return labelInfo }
-        set { labelInfo = newValue }
-    }
-    var subInfo: UILabel? {
-        get { return labelSubinfo }
-        set { labelSubinfo = newValue }
-    }
-    var statusImageView: UIImageView? {
-        get { return imageStatus }
-        set { imageStatus = newValue }
-    }
-    var localImageView: UIImageView? {
+    var localImg: UIImageView? {
         get { return imageLocal }
         set { imageLocal = newValue }
     }
-    var favoriteImageView: UIImageView? {
-        get { return imageFavorite }
-        set { imageFavorite = newValue }
+    var statusImg: UIImageView? {
+        get { return imageStatus }
+        set { imageStatus = newValue }
+    }
+    var infoLbl: UILabel? {
+        get { return labelInfo }
+        set { labelInfo = newValue }
     }
 
     override func awakeFromNib() {
@@ -97,6 +88,7 @@ class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
 
     override func prepareForReuse() {
         super.prepareForReuse()
+
         initCell()
         allowSelectionOverride = nil
     }
@@ -110,8 +102,7 @@ class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
         imageItem.image = nil
         imageItem.layer.cornerRadius = 6
         imageItem.layer.masksToBounds = true
-        imageSelect.isHidden = true
-        imageSelect.image = NCImageCache.shared.getImageCheckedYes()
+
         imageStatus.image = nil
         imageFavorite.image = nil
         imageLocal.image = nil
@@ -128,10 +119,17 @@ class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
         iconsStackView.layer.cornerRadius = 8
         iconsStackView.clipsToBounds = true
 
+        imageVisualEffect.isHidden = false
+        imageVisualEffect.effect = nil
+        imageVisualEffect.alpha = 0
+        imageVisualEffect.isUserInteractionEnabled = false
+        imageVisualEffect.backgroundColor = UIColor.white.withAlphaComponent(0.2)
+
         buttonMore.menu = nil
         buttonMore.showsMenuAsPrimaryAction = true
 
         contentView.bringSubviewToFront(buttonMore)
+
 
         // Dynamic Type Font Configuration
         //
@@ -187,31 +185,7 @@ class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
         buttonMore.setImage(image, for: .normal)
     }
 
-    func hideImageItem(_ status: Bool) {
-        imageItem.isHidden = status
-    }
-
-    func hideImageFavorite(_ status: Bool) {
-        imageFavorite.isHidden = status
-    }
-
-    func hideImageStatus(_ status: Bool) {
-        imageStatus.isHidden = status
-    }
-
-    func hideImageLocal(_ status: Bool) {
-        imageLocal.isHidden = status
-    }
-
-    func hideLabelInfo(_ status: Bool) {
-        labelInfo.isHidden = status
-    }
-
-    func hideLabelSubinfo(_ status: Bool) {
-        labelSubinfo.isHidden = status
-    }
-
-    func hideButtonMore(_ status: Bool) {
+    func setButtonMore(_ status: Bool) {
         buttonMore.isHidden = status
     }
 
@@ -257,14 +231,6 @@ class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainP
     func setAccessibility(label: String, value: String) {
         accessibilityLabel = label
         accessibilityValue = value
-    }
-
-    func setIconOutlines() {
-        if imageStatus.image != nil {
-            imageStatus.makeCircularBackground(withColor: .systemBackground)
-        } else {
-            imageStatus.backgroundColor = .clear
-        }
     }
 }
 
