@@ -4,49 +4,30 @@
 
 import UIKit
 
-protocol NCPhotoCellDelegate: AnyObject {
-    func onMenuIntent(with metadata: tableMetadata?)
-    func contextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any)
-}
-
-class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellProtocol {
+class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainProtocol {
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var imageSelect: UIImageView!
-    @IBOutlet weak var imageStatus: UIImageView!
-    @IBOutlet weak var buttonMore: UIButton!
     @IBOutlet weak var imageVisualEffect: UIVisualEffectView!
 
-    weak var delegate: NCPhotoCellDelegate?
+    fileprivate var allowSelectionOverride: Bool?
 
-    var metadata: tableMetadata? {
-        didSet {
-            delegate?.contextMenu(with: metadata, button: buttonMore, sender: self) /* preconfigure UIMenu with each metadata */
-        }
-    }
-
-    var previewImageView: UIImageView? {
+    var metadata: tableMetadata?
+    var previewImg: UIImageView? {
         get { return imageItem }
         set { imageItem = newValue }
-    }
-    var statusImageView: UIImageView? {
-        get { return imageStatus }
-        set { imageStatus = newValue }
     }
 
     override func awakeFromNib() {
         super.awakeFromNib()
-
-        let tapObserver = UITapGestureRecognizer(target: self, action: #selector(handleTapObserver(_:)))
-        tapObserver.cancelsTouchesInView = false
-        tapObserver.delegate = self
-        contentView.addGestureRecognizer(tapObserver)
 
         initCell()
     }
 
     override func prepareForReuse() {
         super.prepareForReuse()
+
         initCell()
+        allowSelectionOverride = nil
     }
 
     func initCell() {
@@ -56,28 +37,25 @@ class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellProt
 
         imageItem.image = nil
         imageSelect.isHidden = true
-        imageSelect.image = NCImageCache.shared.getImageCheckedYes()
-        imageStatus.image = nil
-        imageVisualEffect.clipsToBounds = true
-        imageVisualEffect.alpha = 0.5
+        imageSelect.image = nil
 
-        buttonMore.isHidden = true
-        buttonMore.menu = nil
-        buttonMore.showsMenuAsPrimaryAction = true
-        contentView.bringSubviewToFront(buttonMore)
+        imageVisualEffect.isHidden = false
+        imageVisualEffect.effect = nil
+        imageVisualEffect.alpha = 0
+        imageVisualEffect.isUserInteractionEnabled = false
+        imageVisualEffect.backgroundColor = UIColor.white.withAlphaComponent(0.2)
     }
 
     override func snapshotView(afterScreenUpdates afterUpdates: Bool) -> UIView? {
         return nil
     }
 
-    @objc private func handleTapObserver(_ g: UITapGestureRecognizer) {
-        let location = g.location(in: contentView)
+    func selected(_ status: Bool, isEditMode: Bool, color: UIColor) {
+        // Determine allowance from override set by data source (defaults to true if not provided)
+        let allowSelection = allowSelectionOverride ?? true
 
-        if buttonMore.frame.contains(location) {
-            delegate?.onMenuIntent(with: metadata)
-        }
-    }
+        // Hide selection control for disallowed items; otherwise show only in edit mode
+        imageSelect.isHidden = allowSelection ? !isEditMode : true
 
     func setButtonMore(image: UIImage) {
         buttonMore.setImage(image, for: .normal)
@@ -94,9 +72,7 @@ class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellProt
     func selected(_ status: Bool, isEditMode: Bool, color: UIColor) {
         imageVisualEffect.alpha = status ? 1 : 0
         imageSelect.alpha = status ? 1 : 0
-        // Building the symbol image is costly: only when it shows.
         imageSelect.image = status ? NCImageCache.shared.getImageCheckedYes(color: color) : nil
-        // E2EE - remove encrypt folder selection
         if let metadata = NCManageDatabase.shared.getMetadataFromOcId(self.metadata?.ocId), metadata.e2eEncrypted {
             imageSelect.isHidden = true
         } else {
@@ -159,11 +135,9 @@ extension NCCollectionViewCommon {
             }
         }
 
-        if fileSelect.contains(metadata.ocId) {
-            cell.selected(true, isEditMode: isEditMode, color: NCBrandColor.shared.getElement(account: session.account))
-        } else {
-            cell.selected(false, isEditMode: isEditMode, color: NCBrandColor.shared.getElement(account: session.account))
-        }
+        cell.allowSelectionOverride = !metadata.e2eEncrypted
+        let isSelected = (cell.allowSelectionOverride ?? true) && fileSelect.contains(metadata.ocId)
+        cell.selected(isSelected, isEditMode: isEditMode, color: NCBrandColor.shared.getElement(account: session.account))
 
         return cell
     }

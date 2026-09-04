@@ -44,6 +44,13 @@ class NCSectionFirstHeader: UICollectionReusableView, UIGestureRecognizerDelegat
     }
 #endif
 
+#if !EXTENSION
+    @MainActor
+    internal var controller: NCMainTabBarController? {
+        viewController?.tabBarController as? NCMainTabBarController
+    }
+#endif
+
     override func awakeFromNib() {
         super.awakeFromNib()
 
@@ -241,7 +248,8 @@ extension NCSectionFirstHeader: UICollectionViewDataSource {
                 cell.image.image = image
                 cell.image.contentMode = .scaleAspectFill
             } else {
-                cell.image.image = self.utility.loadImage(named: metadata.iconName, useTypeIconFile: true, account: metadata.account)
+//                cell.image.image = self.utility.loadImage(named: metadata.iconName, useTypeIconFile: true, account: metadata.account)
+                cell.image.image = self.utility.previewIcon(for: metadata)
                 cell.image.contentMode = .scaleAspectFit
                 if recommendedFiles.hasPreview {
                     Task {
@@ -282,7 +290,7 @@ extension NCSectionFirstHeader: UICollectionViewDataSource {
                 cell.setImageCorner(withBorder: false)
             }
 
-            cell.labelFilename.text = metadata.fileNameView
+            cell.setBidiSafeFilename(metadata.fileNameView, isDirectory: metadata.directory, titleLabel: cell.labelFilename, extensionLabel: cell.labelExtensionFilename)
             cell.labelInfo.text = recommendedFiles.reason
 
             cell.delegate = self
@@ -354,11 +362,12 @@ extension NCSectionFirstHeader: UICollectionViewDelegateFlowLayout {
 extension NCSectionFirstHeader: NCRecommendationsCellDelegate {
     func openContextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any) {
 #if !EXTENSION
-        guard let viewController = self.viewController, let metadata else {
-            button.menu = nil
-            return
+        Task {
+            guard let viewController = self.viewController, let metadata else {
+                return
+            }
+            button.menu = NCContextMenuMain(metadata: metadata, viewController: viewController, controller: self.controller, sender: sender).viewMenu(showViewInFolder: true)
         }
-        button.menu = NCContextMenuMain(metadata: metadata, viewController: viewController, controller: self.controller, sender: sender).viewMenu(showViewInFolder: true)
 #endif
     }
 
