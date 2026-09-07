@@ -25,6 +25,7 @@
                         <segue destination="Npr-vu-PSD" kind="relationship" relationship="viewControllers" id="XeU-GF-etm"/>
                         <segue destination="cJk-3t-NeM" kind="relationship" relationship="viewControllers" id="2WL-hY-2Cp"/>
                         <segue destination="aCT-nV-001" kind="relationship" relationship="viewControllers" id="aCT-tB-001"/>
+                        <segue destination="J39-nJ-oFE" kind="relationship" relationship="viewControllers" id="uIr-V9-Kvj"/>
                     </connections>
                 </tabBarController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="d2B-Yg-rp2" userLabel="First Responder" sceneMemberID="firstResponder"/>
@@ -145,6 +146,37 @@
             </objects>
             <point key="canvasLocation" x="7749" y="943"/>
         </scene>
+        <!--Album-->
+        <scene sceneID="nZx-VW-chB">
+            <objects>
+                <navigationController extendedLayoutIncludesOpaqueBars="YES" automaticallyAdjustsScrollViewInsets="NO" navigationBarHidden="YES" id="J39-nJ-oFE" sceneMemberID="viewController">
+                    <tabBarItem key="tabBarItem" title="Album" id="Pw9-bN-J0j"/>
+                    <toolbarItems/>
+                    <navigationBar key="navigationBar" contentMode="scaleToFill" largeTitles="YES" id="gGj-Zb-Z9u">
+                        <autoresizingMask key="autoresizingMask"/>
+                    </navigationBar>
+                    <nil name="viewControllers"/>
+                    <toolbar key="toolbar" opaque="NO" clearsContextBeforeDrawing="NO" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" id="tnh-fL-nHh">
+                        <autoresizingMask key="autoresizingMask"/>
+                    </toolbar>
+                    <connections>
+                        <segue destination="Ss9-Vc-3NA" kind="relationship" relationship="rootViewController" id="ta7-pZ-ZW7"/>
+                    </connections>
+                </navigationController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="1M0-zE-CnP" userLabel="First Responder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="7787" y="327"/>
+        </scene>
+        <!--NCAlbums.storyboard-->
+        <scene sceneID="vFA-K9-DJm">
+            <objects>
+                <viewControllerPlaceholder storyboardName="NCAlbums" referencedIdentifier="NCAlbums.storyboard" id="Ss9-Vc-3NA" sceneMemberID="viewController">
+                    <navigationItem key="navigationItem" id="HZT-TY-rTm"/>
+                </viewControllerPlaceholder>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="KIV-2o-w6y" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="7788" y="943"/>
+        </scene>
         <!--Activity-->
         <scene sceneID="aCT-sc-001">
             <objects>
@@ -169,6 +201,7 @@
                 <placeholder placeholderIdentifier="IBFirstResponder" id="aCT-fr-002" userLabel="First Responder" sceneMemberID="firstResponder"/>
             </objects>
             <point key="canvasLocation" x="8427" y="943"/>
+        </scene>
         </scene>
     </scenes>
 </document>
