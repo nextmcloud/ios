@@ -198,6 +198,7 @@ extension tableMetadata {
     }
 
     var isCopyableMovable: Bool {
+//        !isDirectoryE2EE && !e2eEncrypted
         !isDirectoryE2EE && !e2eEncrypted && NCMetadataPermissions.canMoveAndDelete(self)
     }
 
@@ -230,6 +231,7 @@ extension tableMetadata {
     }
 
     var isDeletable: Bool {
+//        if (!isDirectoryE2EE && e2eEncrypted) || !NCMetadataPermissions.canDelete(self) {
         if (!isDirectoryE2EE && e2eEncrypted) || !NCMetadataPermissions.canDelete(self) || !NCMetadataPermissions.canMoveAndDelete(self) {
             return false
         }
