@@ -70,7 +70,13 @@ extension NCCollectionViewCommon {
             showHiddenFiles: showHiddenFiles,
             account: self.session.account
         ) { task in
-            Task { @MainActor in
+            Task {
+                let identifier = await NCNetworking.shared.networkingTasks.createIdentifier(
+                    account: self.session.account,
+                    path: urlBase,
+                    name: "searchLiteral"
+                )
+                await NCNetworking.shared.networkingTasks.track(identifier: identifier, task: task)
                 self.searchTask = task
             }
         }
@@ -90,6 +96,7 @@ extension NCCollectionViewCommon {
             layoutForView: self.layoutForView,
             account: self.session.account
         )
+        collectionView.reloadData()
         return true
     }
 
