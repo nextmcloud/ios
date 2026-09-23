@@ -26,7 +26,6 @@ enum NCMetadataPermissions {
         return metadata.permissions.contains(permissionCanCreateFolder)
     }
 
-    /** Note: If a folder is shared it will be unshared instead of deleted */
     static func canDelete(_ metadata: tableMetadata) -> Bool {
         return metadata.permissions.contains(permissionCanDeleteOrUnshare)
     }
