@@ -164,7 +164,6 @@ extension NCCollectionViewCommon: NCCollectionViewCommonSelectTabBarDelegate {
             await NCCreate().createActivityViewController(
                 selectedMetadata: metadatas,
                 controller: self.controller,
-                presentViewController: self,
                 sender: nil)
         }
     }
@@ -229,7 +228,11 @@ extension NCCollectionViewCommon: NCCollectionViewCommonSelectTabBarDelegate {
         searchController(enabled: !editMode)
 
         // (+)
-        mainNavigationController?.menuPlus?.updatePlusButtonVisibility()
+        if editMode {
+            mainNavigationController?.menuPlus?.hiddenPlusButton(true)
+        } else {
+            mainNavigationController?.menuPlus?.updatePlusButtonVisibility()
+        }
 
         if editMode {
             navigationItem.leftBarButtonItems = nil
