@@ -28,7 +28,7 @@ class NCMediaCell: UICollectionViewCell {
     }()
     private var isShowingSelection = false
 
-    var identifier: String = ""
+    var ocId: String = ""
     var date: Date?
 
     override init(frame: CGRect) {
