@@ -5,12 +5,13 @@
 import UIKit
 
 class NCMediaCell: UICollectionViewCell {
+
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var imageVisualEffect: UIVisualEffectView!
     @IBOutlet weak var imageSelect: UIImageView!
     @IBOutlet weak var imageStatus: UIImageView!
 
-    var identifier: String = ""
+    var ocId: String = ""
     var date: Date?
 
     override func awakeFromNib() {
@@ -27,7 +28,7 @@ class NCMediaCell: UICollectionViewCell {
         imageStatus.image = nil
         imageItem.image = nil
         imageVisualEffect.alpha = 0.4
-        imageSelect.image = NCImageCache.shared.getImageCheckedYes()
+//        imageSelect.image = NCImageCache.shared.getImageCheckedYes(color: color)
         imageVisualEffect.isHidden = true
         imageSelect.isHidden = true
     }
