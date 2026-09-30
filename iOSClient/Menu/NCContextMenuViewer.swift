@@ -80,9 +80,16 @@ class NCContextMenuViewer: NSObject {
             openingActions.append(NCContextMenuActions.viewInFolder(metadata: metadata, controller: controller, viewController: viewController))
         }
 
+        // OFFLINE
         if !webView,
            metadata.isPDF {
             openingActions.append(contentsOf: makePDFActions())
+        }
+
+        if !webView, isFileOfAccount,
+           NCNetworking.shared.isOnline,
+           metadata.isSavebleAsImage {
+            savingActions.append(NCContextMenuActions.saveAsScan(metadata: metadata, sceneIdentifier: controller.sceneIdentifier))
         }
 
         if !webView, isFileOfAccount,
@@ -102,6 +109,10 @@ class NCContextMenuViewer: NSObject {
             })
         }
 
+        if !webView, metadata.isSavebleInCameraRoll {
+            savingActions.append(ContextMenuActions.saveMediaAction(selectedMediaMetadatas: [metadata], controller: controller))
+        }
+
         if !webView, isFileOfAccount,
            metadata.isCopyableMovable {
             editingActions.append(NCContextMenuActions.moveOrCopy(metadatas: [metadata], account: metadata.account, controller: controller))
@@ -118,16 +129,53 @@ class NCContextMenuViewer: NSObject {
             savingActions.append(NCContextMenuActions.setAvailableOffline(metadatas: [metadata], isAnyOffline: isOffline, controller: controller))
         }
 
+        // LIVE PHOTO
         if !webView,
            NCNetworking.shared.isOnline,
            let metadataMOV = NCManageDatabase.shared.getMetadataLivePhoto(metadata: metadata) {
             savingActions.append(NCContextMenuActions.saveLivePhoto(metadata: metadata, metadataMOV: metadataMOV, windowScene: windowScene))
         }
 
+        //
+        // ADD TO ALBUM
+        //
+        // Check if file is image or video and add "Add to Album" action
+        if metadata.isImage || metadata.isVideo {
+            menuElements.append(UIAction(
+                title: NSLocalizedString("_add_to_album", comment: ""),
+                image: NCUtility().loadImage(named: "plus", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor),
+                handler: { _ in
+                    // Present existing albums UI to add this media item
+                    NCMediaNavigationController.presentExistingAlbums(presentingController: controller, selectedPhotos: [metadata.ocId], account: metadata.account)
+                }
+            ))
+        }
+
+//        // COPY - MOVE
+//        if !webView, metadata.isCopyableMovable {
+//            menuElements.append(ContextMenuActions.moveOrCopy(
+//                metadatas: [metadata],
+//                account: metadata.account,
+//                controller: controller
+//            ))
+//        }
+
+        // COPY IN PASTEBOARD
+        if !webView, metadata.isCopyableInPasteboard, !metadata.isDirectoryE2EE {
+//                menuElements.append(ContextMenuActions.copyAction(fileSelect: [metadata.ocId], controller: controller))
+        }
+
+        // PDF ACTIONS
         if !webView,
            NCNetworking.shared.isOnline,
            metadata.isSavebleAsImage {
             savingActions.append(NCContextMenuActions.saveAsScan(metadata: metadata, sceneIdentifier: controller.sceneIdentifier))
+        }
+
+        if !webView,
+           metadata.isImage,
+           utilityFileSystem.fileSizeIfExists(metadata) {
+            editingActions.append(makeModifyWithQuickLook())
         }
 
         if !webView, isFileOfAccount,
@@ -278,7 +326,7 @@ class NCContextMenuViewer: NSObject {
         [
             UIAction(
                 title: NSLocalizedString("_search_", comment: ""),
-                image: UIImage(systemName: "magnifyingglass")
+                image: UIImage(named: "search")?.withTintColor(NCBrandColor.shared.iconImageColor)
             ) { _ in
                 NotificationCenter.default.postOnMainThread(
                     name: NCGlobal.shared.notificationCenterMenuSearchTextPDF
@@ -286,7 +334,7 @@ class NCContextMenuViewer: NSObject {
             },
             UIAction(
                 title: NSLocalizedString("_go_to_page_", comment: ""),
-                image: UIImage(systemName: "number.circle")
+                image: UIImage(named: "go-to-page")?.image(color: NCBrandColor.shared.iconImageColor, size: 24).withTintColor(NCBrandColor.shared.iconImageColor)
             ) { _ in
                 NotificationCenter.default.postOnMainThread(
                     name: NCGlobal.shared.notificationCenterMenuGotToPageInPDF
@@ -297,8 +345,8 @@ class NCContextMenuViewer: NSObject {
 
     private func makeModifyWithQuickLook() -> UIAction {
         return UIAction(
-            title: NSLocalizedString("_edit_", comment: ""),
-            image: utility.loadImage(named: "pencil.tip.crop.circle", colors: [NCBrandColor.shared.iconImageColor])
+            title: NSLocalizedString("_modify_", comment: ""),
+            image: utility.loadImage(named: "pencil.tip.crop.circle", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor)
         ) { _ in
             Task {
                 if !self.utilityFileSystem.fileSizeIfExists(self.metadata) {
