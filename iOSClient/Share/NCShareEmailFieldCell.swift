@@ -85,7 +85,6 @@ class NCShareEmailFieldCell: UITableViewCell {
             btnContact.setImage(image, for: .normal)
         }
         btnContact.tintColor = NCBrandColor.shared.label
-
     }
 
     private func configureLabels() {
@@ -97,23 +96,25 @@ class NCShareEmailFieldCell: UITableViewCell {
         labelSendLinkByMail.textColor = NCBrandColor.shared.label
         labelSharedWithBy.textColor = NCBrandColor.shared.label
         labelResharingAllowed.textColor = NCBrandColor.shared.label
+
+        labelSharedWithBy.isHidden = true
+        labelResharingAllowed.isHidden = true
     }
 
     func updateCanReshareUI() {
         
         guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId) else { return }
 
-        guard !metadata.ownerId.isEmpty, metadata.ownerId != metadata.userId else {
+        let canReshare = (metadata.sharePermissionsCollaborationServices & NKShare.Permission.share.rawValue) != 0
+
+        let accountUserId = NCManageDatabase.shared.getTableAccount(account: metadata.account)?.userId
+        guard !metadata.ownerId.isEmpty, let accountUserId, metadata.ownerId != accountUserId else {
 
             labelSharedWithBy.isHidden = true
             labelResharingAllowed.isHidden = true
             topConstraintResharingView.constant = 0
-
             return
         }
-
-//        let isCurrentUser = NCShareCommon.isCurrentUserIsFileOwner(fileOwnerId: metadata.ownerId)
-        let canReshare = (metadata.sharePermissionsCollaborationServices & NKShare.Permission.share.rawValue) != 0
 
         if !canReshare {
             searchField.isUserInteractionEnabled = false
@@ -123,56 +124,29 @@ class NCShareEmailFieldCell: UITableViewCell {
             btnContact.alpha = 0.5
         }
 
-        labelSharedWithBy.isHidden = false //isCurrentUser
-        labelResharingAllowed.isHidden = false //isCurrentUser
+        labelSharedWithBy.isHidden = false
+        labelResharingAllowed.isHidden = false
 
-//        if !canReshare {
-//            searchField.isUserInteractionEnabled = false
-//            searchField.alpha = 0.5
-//            searchField.placeholder = NSLocalizedString("_share_reshare_disabled_", comment: "")
-//            btnContact.isEnabled = false
-//            btnContact.alpha = 0.5
-//        }
+        let ownerName = metadata.ownerDisplayName.isEmpty ? metadata.ownerId : metadata.ownerDisplayName
+        let fullText = NSLocalizedString("_share_received_shares_text_", comment: "") + " " + ownerName
+        let attributed = NSMutableAttributedString(string: fullText)
 
-//        if !isCurrentUser {
-            let ownerName = metadata.ownerDisplayName
-            let fullText = NSLocalizedString("_share_received_shares_text_", comment: "") + " " + ownerName
-            let attributed = NSMutableAttributedString(string: fullText)
+        if let range = fullText.range(of: ownerName) {
+            let nsRange = NSRange(range, in: fullText)
+            attributed.addAttribute(.font, value: UIFont.boldSystemFont(ofSize: 16), range: nsRange)
+        }
 
-            if let range = fullText.range(of: ownerName) {
-                let nsRange = NSRange(range, in: fullText)
-                attributed.addAttribute(.font, value: UIFont.boldSystemFont(ofSize: 16), range: nsRange)
-            }
+        labelSharedWithBy.attributedText = attributed
+        labelSharedWithBy.numberOfLines = 0
 
-            labelSharedWithBy.attributedText = attributed
-            labelSharedWithBy.numberOfLines = 0
+        labelResharingAllowed.text = canReshare
+            ? NSLocalizedString("_share_reshare_allowed_", comment: "")
+            : NSLocalizedString("_share_reshare_not_allowed_", comment: "")
 
-            labelResharingAllowed.text = canReshare
-                ? NSLocalizedString("_share_reshare_allowed_", comment: "")
-                : NSLocalizedString("_share_reshare_not_allowed_", comment: "")
-
-            topConstraintResharingView.constant = 15
-//        } else {
-//            topConstraintResharingView.constant = 0
-//        }
+        topConstraintResharingView.constant = 15
 
         viewOrLinkSeparator.isHidden = !canReshare
     }
-
-//    func updateShareUI(ocId: String, count: Int) {
-//        guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId) else { return }
-//
-//        let isCurrentUser = NCShareCommon.isCurrentUserIsFileOwner(fileOwnerId: metadata.ownerId)
-//        let canReshare = (metadata.sharePermissionsCollaborationServices & NKShare.Permission.share.rawValue) != 0
-//
-//        if !isCurrentUser {
-//            if canReshare {
-//                labelOrLink.isHidden = true
-//                labelSeparator1.isHidden = true
-//                labelSeparator2.isHidden = true
-//            }
-//        }
-//    }
 
     @objc func cancelDatePicker() {
         self.searchField.endEditing(true)

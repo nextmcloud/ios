@@ -82,6 +82,7 @@ class NCShare: UIViewController, NCSharePagingContent {
         tableView.delegate = self
         tableView.allowsSelection = false
         tableView.backgroundColor = .systemBackground
+        tableView.estimatedRowHeight = 220
         tableView.contentInset = UIEdgeInsets(top: 8, left: 0, bottom: 10, right: 0)
 
         tableView.register(UINib(nibName: "NCShareLinkCell", bundle: nil), forCellReuseIdentifier: "cellLink")
@@ -532,12 +533,7 @@ extension NCShare: UITableViewDelegate {
             return 210
 
         case .linkByEmail:
-            let isPad = UIDevice.current.userInterfaceIdiom == .pad
-            if isCurrentUser {
-                return 130
-            } else {
-                return isPad ? (canReshare ? 200 : 220) : 220
-            }
+            return UITableView.automaticDimension
 
         case .links, .emails:
             return 60

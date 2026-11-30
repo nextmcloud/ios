@@ -144,6 +144,7 @@
                             <constraint firstItem="D4n-Mm-rYd" firstAttribute="top" secondItem="D5r-hj-O16" secondAttribute="bottom" constant="15" id="LIa-Gf-D5a"/>
                             <constraint firstItem="DLt-Pp-Jih" firstAttribute="trailing" secondItem="D5r-hj-O16" secondAttribute="trailing" id="PKF-Ux-U99"/>
                             <constraint firstItem="VVS-33-OuX" firstAttribute="top" secondItem="DLt-Pp-Jih" secondAttribute="bottom" constant="15" id="SIH-Yb-ZY5"/>
+                            <constraint firstAttribute="bottom" secondItem="VVS-33-OuX" secondAttribute="bottom" constant="10" id="U8o-Hl-4Rm"/>
                             <constraint firstItem="D5r-hj-O16" firstAttribute="leading" secondItem="2rO-0G-ms7" secondAttribute="leading" constant="15" id="Th2-Lz-4LI"/>
                             <constraint firstItem="DLt-Pp-Jih" firstAttribute="leading" secondItem="D5r-hj-O16" secondAttribute="leading" id="c00-3N-VC2"/>
                             <constraint firstItem="VVS-33-OuX" firstAttribute="leading" secondItem="2rO-0G-ms7" secondAttribute="leading" id="gpo-nF-Qs4"/>
