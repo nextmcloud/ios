@@ -36,6 +36,18 @@ extension NCCollectionViewCommon {
         }
     }
 
+    private func showSearchError(_ error: NKError, afError: AFError? = nil) async {
+        if error.errorCode == NSURLErrorCancelled ||
+            error.errorCode == global.errorRequestExplicityCancelled {
+            await showInfoBanner(windowScene: windowScene, text: "_search_cancelled_")
+        } else {
+            await showErrorBanner(windowScene: windowScene,
+                                  text: error.errorDescription,
+                                  errorCode: error.errorCode,
+                                  afError: afError)
+        }
+    }
+
     // MARK: - search Literal
 
     private func searchLiteral(text: String) async {
@@ -69,9 +81,7 @@ extension NCCollectionViewCommon {
                 account: self.session.account
             )
         } else {
-            await showErrorBanner(windowScene: windowScene,
-                                  text: results.error.errorDescription,
-                                  errorCode: results.error.errorCode)
+            await showSearchError(results.error)
         }
 
         collectionView.reloadData()
@@ -111,10 +121,7 @@ extension NCCollectionViewCommon {
         }
 
         if results.error != .success {
-            await showErrorBanner(windowScene: windowScene,
-                                  text: results.error.errorDescription,
-                                  errorCode: results.error.errorCode,
-                                  afError: results.error.error as? AFError)
+            await showSearchError(results.error, afError: results.error.error as? AFError)
         }
 
         guard isSearchingMode,
@@ -144,10 +151,7 @@ extension NCCollectionViewCommon {
             )
 
             if results.error != .success {
-                await showErrorBanner(windowScene: windowScene,
-                                      text: results.error.errorDescription,
-                                      errorCode: results.error.errorCode,
-                                      afError: results.error.error as? AFError)
+                await showSearchError(results.error, afError: results.error.error as? AFError)
             }
 
             guard isSearchingMode,
@@ -204,10 +208,7 @@ extension NCCollectionViewCommon {
         )
 
         if results.error != .success {
-            await showErrorBanner(windowScene: windowScene,
-                                  text: results.error.errorDescription,
-                                  errorCode: results.error.errorCode,
-                                  afError: results.error.error as? AFError)
+            await showSearchError(results.error, afError: results.error.error as? AFError)
         }
 
         guard isSearchingMode,

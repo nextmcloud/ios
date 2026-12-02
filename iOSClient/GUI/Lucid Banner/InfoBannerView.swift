@@ -39,7 +39,7 @@ func showInfoBanner(windowScene: UIWindowScene?,
         systemImage: "checkmark.circle",
         backgroundColor: Color(.systemBackground).opacity(0.4),
         textColor: Color(uiColor: .label),
-        imageColor: Color(uiColor: .systemBlue),
+        imageColor: Color(uiColor: NCBrandColor.shared.brand),
         vPosition: .top,
         verticalMargin: 10,
         horizontalLayout: horizontalLayout,
@@ -131,7 +131,7 @@ struct InfoBannerView: View {
                 systemImage: "checkmark.circle",
                 backgroundColor: Color(UIColor.systemBlue.withAlphaComponent(0.12)),
                 textColor: Color(uiColor: .label),
-                imageColor: Color(uiColor: .systemBlue)
+                imageColor: Color(uiColor: NCBrandColor.shared.brand)
             )
         )
 
