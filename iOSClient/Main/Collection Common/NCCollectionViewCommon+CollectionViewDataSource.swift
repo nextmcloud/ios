@@ -311,7 +311,7 @@ extension NCCollectionViewCommon: UICollectionViewDataSource {
             footer.hideActivityIndicatorSection()
 
             if isSearchingMode {
-                if metadataForSection?.lastSearchResult?.cursor != nil {
+                if metadataForSection?.hasMoreSearchResults == true {
                     footer.buttonIsHidden(false)
                 }
                 if unifiedSearchInProgress {

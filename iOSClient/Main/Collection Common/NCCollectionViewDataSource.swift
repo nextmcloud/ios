@@ -7,6 +7,8 @@ import NextcloudKit
 import RealmSwift
 
 class NCCollectionViewDataSource: NSObject {
+    static let unifiedSearchPageSize = 5
+
     private let utilityFileSystem = NCUtilityFileSystem()
     private let utility = NCUtility()
     private let global = NCGlobal.shared
@@ -175,6 +177,8 @@ class NCCollectionViewDataSource: NSObject {
         self.metadatas.append(contentsOf: metadatas)
         metadataForSection.metadatas.append(contentsOf: metadatas)
         metadataForSection.lastSearchResult = lastSearchResult
+        metadataForSection.hasMoreSearchResults = lastSearchResult.cursor != nil &&
+            lastSearchResult.entries.count >= NCCollectionViewDataSource.unifiedSearchPageSize
         metadataForSection.createMetadatas()
 
         for metadata in metadatas {
@@ -318,6 +322,7 @@ class NCMetadataForSection: NSObject {
     var section: String
     var metadatas: [tableMetadata]
     var lastSearchResult: NKSearchResult?
+    var hasMoreSearchResults: Bool
     var unifiedSearchInProgress: Bool = false
     var layoutForView: NCDBLayoutForView?
     var directoryOnTop: Bool
@@ -337,6 +342,9 @@ class NCMetadataForSection: NSObject {
         self.section = section
         self.metadatas = metadatas
         self.lastSearchResult = lastSearchResult
+        self.hasMoreSearchResults = lastSearchResult.map {
+            $0.cursor != nil && $0.entries.count >= NCCollectionViewDataSource.unifiedSearchPageSize
+        } ?? false
         self.layoutForView = layoutForView
         self.favoriteOnTop = favoriteOnTop
         self.directoryOnTop = directoryOnTop

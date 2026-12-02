@@ -136,7 +136,7 @@ extension NCCollectionViewCommon {
             let results = await NextcloudKit.shared.unifiedSearch(
                 providerId: provider.id,
                 term: text,
-                limit: 5,
+                limit: NCCollectionViewDataSource.unifiedSearchPageSize,
                 cursor: 0,
                 timeout: 90,
                 account: session.account,
@@ -183,6 +183,7 @@ extension NCCollectionViewCommon {
         }
 
         guard let metadataForSection = metadataForSection,
+              metadataForSection.hasMoreSearchResults,
               let lastSearchResult = metadataForSection.lastSearchResult,
               let cursor = lastSearchResult.cursor,
               let searchResultStore else {
@@ -195,7 +196,7 @@ extension NCCollectionViewCommon {
         let results = await NextcloudKit.shared.unifiedSearch(
             providerId: lastSearchResult.id,
             term: searchResultStore,
-            limit: 5,
+            limit: NCCollectionViewDataSource.unifiedSearchPageSize,
             cursor: cursor,
             timeout: 60,
             account: session.account,
