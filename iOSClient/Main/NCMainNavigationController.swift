@@ -209,7 +209,7 @@ class NCMainNavigationController: UINavigationController, UINavigationController
         Task { @MainActor in
             // (+)
             // PLUS BUTTON ONLY IN FILES
-            if let viewController = viewController as? NCFiles {
+            if let viewController = viewController as? NCFiles, !(self is NCMoreNavigationController) {
                 self.menuPlus?.hiddenPlusButton(isEditMode: viewController.isEditMode,
                                                 isSearchingMode: viewController.isSearchingMode,
                                                 animation: false)
