@@ -33,7 +33,12 @@ final class NCMediaDatePickerViewController: UIHostingController<NCMediaDatePick
             rootView: NCMediaDatePickerView(model: model)
         )
 
-        view.backgroundColor = .clear
+        // Keep the liquid glass sheet on iOS 26; earlier versions need an opaque background.
+        if #available(iOS 26.0, *) {
+            view.backgroundColor = .clear
+        } else {
+            view.backgroundColor = .systemBackground
+        }
     }
 
     required init?(coder: NSCoder) {
