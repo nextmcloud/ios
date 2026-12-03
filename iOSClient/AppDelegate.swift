@@ -106,13 +106,28 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
         nkLog(start: "Start session with level \(NCPreferences().log) " + versionNextcloudiOS)
 
+        // Initialize MoEngage before APNs registration can deliver its token callback.
+        MoEngageAnalytics.setupIfNeeded()
+
         // Push Notification & display notification
         UNUserNotificationCenter.current().getNotificationSettings { settings in
             self.notificationSettings = settings
+            nkLog(tag: self.global.logTagPN,
+                  emoji: .info,
+                  message: "Notification authorization status: \(settings.authorizationStatus.rawValue)")
         }
-        application.registerForRemoteNotifications()
         UNUserNotificationCenter.current().delegate = self
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { _, _ in }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
+            application.registerForRemoteNotifications()
+            if let error {
+                nkLog(tag: self.global.logTagPN,
+                      emoji: .error,
+                      message: "Failed to request notification authorization: \(error.localizedDescription)")
+            }
+            nkLog(tag: self.global.logTagPN,
+                  emoji: .info,
+                  message: "Notification authorization request granted: \(granted)")
+        }
 
 #if !targetEnvironment(simulator)
         let review = NCStoreReview()
@@ -148,9 +163,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         adjust.subsessionStart()
         TealiumHelper.shared.start()
         FirebaseApp.configure()
-
-        // Initialize MoEngage early in app lifecycle
-        MoEngageAnalytics.setupIfNeeded()
 
         return true
     }
@@ -219,6 +231,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         // Hand the APNs token to MoEngage so the user can be reached by MoEngage push
         MoEngageSDKMessaging.sharedInstance.setPushToken(deviceToken)
+        nkLog(tag: global.logTagPN, emoji: .info, message: "APNs registration succeeded; forwarded device token to MoEngage")
 
         if let deviceToken = NCPushNotificationEncryption.shared().string(withDeviceToken: deviceToken) {
             NCPreferences().deviceTokenPushNotification = deviceToken
@@ -238,6 +251,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                 }
             }
         }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        nkLog(tag: global.logTagPN,
+              emoji: .error,
+              message: "[PUSH] APNs registration failed: \(error.localizedDescription)")
     }
 
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
