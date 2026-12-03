@@ -19,20 +19,27 @@ struct NoPhotosEmptyView: View {
                         .renderingMode(.original)
                         .resizable()
                         .scaledToFit()
-                        .frame(maxWidth: .infinity, maxHeight: 150)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: geometry.size.height * 0.50)
                         .padding(.bottom, 30)
 
                     VStack(alignment: .center, spacing: 16) {
-                        Text(NSLocalizedString("_albums_photos_empty_heading_", comment: ""))
-                            .cappedFont(.headline, maxDynamicType: .accessibility2)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
+                        Text(NSLocalizedString(
+                            "_albums_photos_empty_heading_",
+                            comment: ""
+                        ))
+                        .cappedFont(.headline, maxDynamicType: .accessibility2)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
 
-                        Text(NSLocalizedString("_albums_photos_empty_subheading_", comment: ""))
-                            .cappedFont(.subheadline, maxDynamicType: .accessibility1)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
+                        Text(NSLocalizedString(
+                            "_albums_photos_empty_subheading_",
+                            comment: ""
+                        ))
+                        .cappedFont(.subheadline, maxDynamicType: .accessibility1)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
 
                         Button(action: onAddPhotosIntent) {
                             Label(
@@ -43,7 +50,9 @@ struct NoPhotosEmptyView: View {
                                 systemImage: "plus"
                             )
                             .cappedFont(.subheadline, maxDynamicType: .accessibility1)
-                            .foregroundStyle(Color(NCBrandColor.shared.getElement(account: localAccount)))
+                            .foregroundStyle(
+                                Color(NCBrandColor.shared.getElement(account: localAccount))
+                            )
                             .multilineTextAlignment(.center)
                         }
                     }
@@ -51,10 +60,7 @@ struct NoPhotosEmptyView: View {
 
                     Spacer(minLength: 0)
                 }
-                .frame(
-                    maxWidth: .infinity,
-                    minHeight: geometry.size.height
-                )
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
         }
     }
