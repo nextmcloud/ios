@@ -358,6 +358,13 @@ class NCMainNavigationController: UINavigationController, UINavigationController
         guard let topViewController else {
             return
         }
+
+        if #available(iOS 26.0, *),
+           topViewController.navigationItem.additionalOverflowItems != nil {
+            setOptionMenu(await createOptionMenu(), for: topViewController.navigationItem)
+            return
+        }
+
         let hasOptionButton = topViewController.navigationItem.trailingItemGroups
             .flatMap { $0.barButtonItems }
             .contains(where: { $0.tag == optionButtonTag })
@@ -372,6 +379,15 @@ class NCMainNavigationController: UINavigationController, UINavigationController
         let currentGroups = topViewController.navigationItem.trailingItemGroups
         if !currentGroups.isEmpty {
             topViewController.navigationItem.trailingItemGroups = currentGroups
+        }
+    }
+
+    @available(iOS 26.0, *)
+    func setOptionMenu(_ menu: UIMenu?, for navigationItem: UINavigationItem) {
+        navigationItem.additionalOverflowItems = menu.map { menu in
+            UIDeferredMenuElement.uncached { completion in
+                completion(menu.children)
+            }
         }
     }
 

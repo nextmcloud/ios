@@ -540,7 +540,7 @@ extension NCCollectionViewCommon {
             // Shared by me or has link/email shares
             cell.buttonShared.setImage(imageCache.getImageShared().withTintColor(NCBrandColor.shared.customer, renderingMode: .alwaysOriginal), for: .normal)
         } else {
-            cell.buttonShared.setImage(imageCache.getImageCanShare().withTintColor(.label, renderingMode: .alwaysOriginal), for: .normal)
+            cell.buttonShared.setImage(imageCache.getImageCanShare().withTintColor(NCBrandColor.shared.gray60, renderingMode: .alwaysOriginal), for: .normal)
         }
         
         // Button More

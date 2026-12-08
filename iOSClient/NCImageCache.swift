@@ -101,11 +101,11 @@ final class NCImageCache: @unchecked Sendable {
         return utility.loadImage(named: "file", colors: colors, size: 24)
     }
 
-    func getImageShared(colors: [UIColor] = NCBrandColor.shared.iconImageMultiColors) -> UIImage {
+    func getImageShared(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
         return utility.loadImage(named: "share", colors: colors, size: 24)
     }
 
-    func getImageCanShare(colors: [UIColor] = NCBrandColor.shared.iconImageMultiColors) -> UIImage {
+    func getImageCanShare(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
         return utility.loadImage(named: "share", colors: colors, size: 24)
     }
 

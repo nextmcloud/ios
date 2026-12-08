@@ -19,11 +19,7 @@ extension UINavigationController {
             appearance.configureWithDefaultBackground()
         } else {
             appearance.configureWithTransparentBackground()
-            if topViewController is NCMedia {
-                // transparent
-            } else {
                 appearance.backgroundColor = backgroundColor
-            }
             appearance.shadowColor = .clear
             appearance.shadowImage = UIImage()
         }
@@ -34,7 +30,11 @@ extension UINavigationController {
         navigationBar.compactAppearance = appearance
         navigationBar.compactScrollEdgeAppearance = appearance
 
-        navigationBar.tintColor = NCBrandColor.shared.brand
+        if #available(iOS 26.0, *) {
+            navigationBar.tintColor = NCBrandColor.shared.brand
+        } else {
+            navigationBar.tintColor = topViewController is NCMedia ? NCBrandColor.shared.iconImageColor : NCBrandColor.shared.brand
+        }
         navigationBar.prefersLargeTitles = false
     }
     

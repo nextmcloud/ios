@@ -14,6 +14,10 @@ class NCMediaNavigationController: NCMainNavigationController {
     override func viewDidLoad() {
         super.viewDidLoad()
         NotificationCenter.default.addObserver(self, selector: #selector(handlePhotosAddedToAlbumNotification(_:)), name: Self.photosAddedToAlbumNotification, object: nil)
+
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (navigationController: NCMediaNavigationController, _) in
+                    navigationController.updateMediaHeaderIconTint()
+                }
     }
 
     override func setNavigationRightItems() async {
@@ -23,15 +27,30 @@ class NCMediaNavigationController: NCMainNavigationController {
 
         if media.isEditMode {
             media.tabBarSelect.show()
-            await collectionViewCommonTrailingItemGroups()
         } else {
             media.tabBarSelect.hide()
-            await mediaTrailingItemGroups()
             await collectionViewCommonTrailingItemGroups()
         }
     }
 
+    override func collectionViewCommonTrailingItemGroups() async {
+        guard let media = topViewController as? NCMedia else {
+            await super.collectionViewCommonTrailingItemGroups()
+            return
+        }
+
+        guard !media.isEditMode else {
+            return
+        }
+
+        await mediaTrailingItemGroups()
+    }
+
     private func mediaTrailingItemGroups() async {
+        guard let media = topViewController as? NCMedia else {
+            return
+        }
+
         let capabilities = await NKCapabilities.shared.getCapabilities(for: session.account)
         var desiredItems: [UIBarButtonItem] = []
 
@@ -45,7 +64,14 @@ class NCMediaNavigationController: NCMainNavigationController {
 
         desiredItems.append(transfersButtonItem)
 
-        if let optionMenu = await self.createOptionMenu() {
+        let optionMenu = await createOptionMenu()
+        guard topViewController === media else {
+            return
+        }
+
+        if #available(iOS 26.0, *) {
+            setOptionMenu(optionMenu, for: media.navigationItem)
+        } else if let optionMenu {
             setOptionMenu(optionMenu)
             desiredItems.append(optionButtonItem)
         }
@@ -55,7 +81,18 @@ class NCMediaNavigationController: NCMainNavigationController {
             representativeItem: nil
         )
 
-        topViewController?.navigationItem.trailingItemGroups = [group]
+        media.navigationItem.trailingItemGroups = [group]
+        updateMediaHeaderIconTint()
+    }
+    
+    private func updateMediaHeaderIconTint() {
+        if #available(iOS 26.0, *) {
+            return
+        }
+        let iconColor = NCBrandColor.shared.iconImageColor.resolvedColor(with: traitCollection)
+        [notificationsButtonItem, assistantButtonItem, transfersButtonItem, optionButtonItem].forEach {
+            $0.tintColor = iconColor
+        }
     }
 
     override func createOptionMenu() async -> UIMenu? {

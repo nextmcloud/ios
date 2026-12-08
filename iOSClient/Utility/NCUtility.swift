@@ -338,11 +338,20 @@ final class NCUtility: NSObject, Sendable {
         return isValidEmail(punycodeEmail)
     }
 
-    func formatBadgeCount(_ count: Int) -> String {
+    func formatBadgeCount(
+        _ count: Int,
+        locale: Locale = Locale(
+            identifier: Bundle.main.preferredLocalizations.first
+                ?? Locale.preferredLanguages.first
+                ?? Locale.current.identifier
+        )
+    ) -> String {
         if count <= 9999 {
             return "\(count)"
+        } else if locale.language.languageCode?.identifier == "de", count < 1_000_000 {
+            return "\(count / 1000) Tsd."
         } else {
-            return count.formatted(.number.notation(.compactName).locale(Locale(identifier: "en_US")))
+            return count.formatted(.number.notation(.compactName).locale(locale))
         }
     }
 }
