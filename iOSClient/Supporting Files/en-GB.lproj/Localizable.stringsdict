@@ -34,6 +34,22 @@
 			<string>%d files in queue</string>
 		</dict>
 	</dict>
+	<key>_focused_auto_upload_items_left_</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@items@</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d item left</string>
+			<key>other</key>
+			<string>%d items left</string>
+		</dict>
+	</dict>
 	<key>_focused_auto_upload_photos_to_back_up_</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -66,6 +82,22 @@
 			<string>%d failed</string>
 		</dict>
 	</dict>
+	<key>_albums_elements_count_</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@elements@</string>
+		<key>elements</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d Element</string>
+			<key>other</key>
+			<string>%d Elements</string>
+		</dict>
+	</dict>
 	<key>_albums_photos_count_</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -93,9 +125,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d photo or video</string>
+			<string>%d photo or %d video</string>
 			<key>other</key>
-			<string>%d photos and videos</string>
+			<string>%d photos and %d videos</string>
 		</dict>
 	</dict>
 </dict>
