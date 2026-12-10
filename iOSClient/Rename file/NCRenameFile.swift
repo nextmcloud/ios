@@ -82,6 +82,8 @@ class NCRenameFile: UIViewController, UITextFieldDelegate {
                 ext.isEnabled = false
                 ext.textColor = .lightGray
             }
+
+            previewFile.image = imagePreview
             NCUtility().createImageFileFrom(metadata: metadata)
             if let image = NCUtility().getImage(ocId: metadata.ocId, etag: metadata.etag, ext: NCGlobal.shared.previewExt512, userId: metadata.userId, urlBase: metadata.urlBase) {
                 Task { @MainActor in
@@ -138,6 +140,7 @@ class NCRenameFile: UIViewController, UITextFieldDelegate {
         cancelButton.layer.masksToBounds = true
         cancelButton.layer.borderWidth = 0.3
         cancelButton.layer.borderColor = NCBrandColor.shared.iconImageColor.cgColor
+        
 
         renameButton.setTitle(NSLocalizedString("_rename_", comment: ""), for: .normal)
         renameButton.setTitleColor(NCBrandColor.shared.brandText, for: .normal)
@@ -256,7 +259,8 @@ class NCRenameFile: UIViewController, UITextFieldDelegate {
         NCActivityIndicator.shared.start()
 
 //        NCNetworking.shared.renameMetadata(metadata, fileNameNew: fileNameNew)
-        NCNetworking.shared.renameMetadata(metadata, fileNameNew: fileNameNew, indexPath: indexPath, viewController: self) { error in
+        let windowScene = self.view.window?.windowScene
+        NCNetworking.shared.renameMetadata(metadata, fileNameNew: fileNameNew, indexPath: indexPath, viewController: self, windowScene: windowScene) { error in
 
             NCActivityIndicator.shared.stop()
 
