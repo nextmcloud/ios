@@ -73,6 +73,23 @@ class AlbumsListViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
+    private func validateAlbumName(_ name: String) -> [String] {
+
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if trimmed.isEmpty {
+            return [NSLocalizedString("_albums_list_album_name_validation_nonempty_", comment: "")]
+        } else if trimmed.count < 1 {
+            return [NSLocalizedString("_albums_list_album_name_validation_min_length_", comment: "")]
+        } else if trimmed.count > 120 {
+            return [NSLocalizedString("_albums_list_album_name_validation_max_length_", comment: "")]
+        } else if trimmed.contains("/") || trimmed.contains("\\") {
+            return [NSLocalizedString("_albums_list_album_name_validation_specials_", comment: "")]
+        }
+
+        return []
+    }
+
     // MARK: - Events
     func onAlbumClicked(_ album: Album) {
         guard !isNavigatingToDetails else { return }
@@ -148,7 +165,22 @@ class AlbumsListViewModel: ObservableObject {
                 }
             case .failure(let error):
                 Task {
-                    await showErrorBanner(windowScene: self?.windowScene, error: error)
+                    let nkError = NKError(error: error)
+                    // Prefer friendly info alert for duplicate album names (conflict-like codes)
+                    let conflictCode = NCGlobal.shared.errorConflict
+                    let duplicateHTTPCode = 405 // As observed in nested NKError
+
+                    // Extract possible nested NKError code if present
+                    let nestedCode: Int? = (nkError.error as? NKError)?.errorCode
+
+                    if nestedCode == duplicateHTTPCode || nestedCode == conflictCode || nkError.errorCode == conflictCode || nkError.errorCode == duplicateHTTPCode {
+                        let message = NSLocalizedString("_album_already_exists_", comment: "Album already exists")
+                        let conflict = NKError(errorCode: conflictCode, errorDescription: message)
+                        await showErrorBanner(windowScene: self?.windowScene, error: conflict)
+                    } else {
+                        // Other errors
+                        await showErrorBanner(windowScene: self?.windowScene, error: error)
+                    }
                 }
             }
         }
@@ -168,14 +200,59 @@ class AlbumsListViewModel: ObservableObject {
             return
         }
 
-        // Navigate only once, after the final sync, to avoid iOS 17 navigation race conditions.
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            if await AlbumsManager.shared.addPhotos(selectedPhotos, to: album, windowScene: self.windowScene) {
-                // Open the album even if the list fails: it reads its photos itself after the add.
-                _ = try? await AlbumsManager.shared.refreshAlbums(for: self.account)
+        // Batch copy operations and navigate only once after a final sync to avoid iOS 17 navigation race conditions
+        let group = DispatchGroup()
+        var hadAnySuccess = false
+
+        for photo in selectedPhotos {
+            guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(photo) else {
+                Task {
+                    await showErrorBanner(
+                        windowScene: self.windowScene,
+                        text: NKError.invalidData.errorDescription
+                    )
+                }
+                continue
+            }
+            group.enter()
+
+            NextcloudKit.shared.copyPhotoToAlbum(account: account, sourcePath: metadata.serverUrlFileName, albumName: album.name, fileName: metadata.fileName) { result in
+                switch result {
+                case .success:
+                    hadAnySuccess = true
+                case .failure(let error):
+                    Task {
+                        // Handle duplicate-in-album gracefully: NKError with code 409
+                        let nkErr = NKError(error: error)
+                        let conflictCode = NCGlobal.shared.errorConflict
+
+                        if nkErr.errorCode == conflictCode || (nkErr.error as? NKError)?.errorCode == conflictCode {
+                            let message = NSLocalizedString("_album_file_already_exists_", comment: "Photo already in the album")
+                            let conflict = NKError(errorCode: conflictCode, errorDescription: message)
+                            await showErrorBanner(windowScene: self.windowScene, error: conflict)
+                        } else {
+                            await showErrorBanner(windowScene: self.windowScene, text: nkErr.errorDescription)
+                        }
+                    }
+                }
+                group.leave()
+            }
+        }
+
+        group.notify(queue: .main) { [weak self] in
+            guard let self = self else { return }
+            if hadAnySuccess {
+                Task { @MainActor in
+                    AlbumsManager.shared.invalidatePhotoRequest(for: album)
+                    AlbumsManager.shared.syncAlbums(for: self.account) { _ in
+                        self.onAlbumClicked(album)
+                    }
+                }
+            } else {
+                onAlbumClicked(album)
             }
             self.onAlbumClicked(album)
         }
     }
 }
+

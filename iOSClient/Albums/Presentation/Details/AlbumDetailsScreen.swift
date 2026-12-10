@@ -23,6 +23,46 @@ struct AlbumDetailsScreen: View {
                 NCLoadingAlert()
             }
         }
+        .navigationTitle(viewModel.screenTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if !viewModel.isLoading {
+                    Button(action: handleAddPhotosIntent) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus")
+                        }
+                        .fixedSize()
+                    }
+
+                    Menu {
+                        Button {
+                            viewModel.onRenameAlbumIntent()
+                        } label: {
+                            Label(
+                                NSLocalizedString("_albums_photos_rename_album_btn_", comment: ""),
+                                systemImage: "pencil"
+                            )
+                        }
+
+                        Button(role: .destructive) {
+                            viewModel.onDeleteAlbumIntent()
+                        } label: {
+                            Label(
+                                NSLocalizedString("_albums_photos_delete_album_btn_", comment: ""),
+                                systemImage: "trash"
+                            )
+                        }
+                        .tint(.red)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .imageScale(.large)
+                    }
+                    .buttonStyle(.plain)
+                    .tint(Color(NCBrandColor.shared.iconImageColor))
+                }
+            }
+        }
         .sheet(
             isPresented: $viewModel.isPhotoSelectionSheetVisible
         ) {
