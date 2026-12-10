@@ -6,6 +6,7 @@
 import UniformTypeIdentifiers
 import UIKit
 import NextcloudKit
+import SwiftEntryKit
 import SwiftUI
 import SafariServices
 import LucidBanner
@@ -43,12 +44,13 @@ class NCLogin: UIViewController, UITextFieldDelegate, NCLoginQRCodeDelegate {
 
     private var p12Data: Data?
     private var p12Password: String?
+
     private var QRCodeCheck: Bool = false
     private var activeLoginProvider: NCLoginProvider?
 
     // LucidBanner
     var banner: LucidBanner?
-
+    
     // MARK: - View Life Cycle
 
     override func viewDidLoad() {
@@ -191,6 +193,9 @@ class NCLogin: UIViewController, UITextFieldDelegate, NCLoginQRCodeDelegate {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+
+        // Re-evaluate in-app messages after viewDidAppear
+        MoEngageAnalytics.shared.displayInAppNotificationSafely(reason: "viewDidAppear")
 
         if self.shareAccounts != nil,
            let windowScene = view.window?.windowScene {
@@ -360,6 +365,12 @@ class NCLogin: UIViewController, UITextFieldDelegate, NCLoginQRCodeDelegate {
                     // Login Flow V2
                     if error == .success, let token, let endpoint, let login {
                         nkLog(debug: "Successfully received login flow information.")
+//                        let safariVC = NCLoginProvider()
+//                        safariVC.initialURLString = login
+//                        safariVC.uiColor = textColor
+//                        safariVC.delegate = self
+//                        safariVC.startPolling(loginFlowV2Token: token, loginFlowV2Endpoint: endpoint, loginFlowV2Login: login)
+//                        navigationController?.pushViewController(safariVC, animated: true)
                         let loginProvider = NCLoginProvider()
                         loginProvider.initialURLString = login
                         loginProvider.delegate = self
@@ -368,6 +379,7 @@ class NCLogin: UIViewController, UITextFieldDelegate, NCLoginQRCodeDelegate {
                         loginProvider.startPolling(loginFlowV2Token: token, loginFlowV2Endpoint: endpoint, loginFlowV2Login: login)
                         loginProvider.startAuthentication()
                         self.activeLoginProvider = loginProvider
+
                     }
                 }
             case .failure(let error):
@@ -552,7 +564,7 @@ extension NCLogin: NCLoginProviderDelegate {
     func onBack() {
         loginButton.isEnabled = true
         loginButton.hideSpinnerAndShowButton()
-        activeLoginProvider?.cancel()
-        activeLoginProvider = nil
+//        activeLoginProvider?.cancel()
+//        activeLoginProvider = nil
     }
 }
