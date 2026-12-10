@@ -60,6 +60,23 @@ class AlbumDetailsViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
+    private func validateAlbumName(_ name: String) -> [String] {
+
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if trimmed.isEmpty {
+            return [NSLocalizedString("_albums_list_album_name_validation_nonempty_", comment: "")]
+        } else if trimmed.count < 1 {
+            return [NSLocalizedString("_albums_list_album_name_validation_min_length_", comment: "")]
+        } else if trimmed.count > 120 {
+            return [NSLocalizedString("_albums_list_album_name_validation_max_length_", comment: "")]
+        } else if trimmed.contains("/") || trimmed.contains("\\") {
+            return [NSLocalizedString("_albums_list_album_name_validation_specials_", comment: "")]
+        }
+
+        return []
+    }
+
     // MARK: - Popups
     // MARK: Delete Album
     func onDeleteAlbumIntent() {
@@ -194,6 +211,29 @@ class AlbumDetailsViewModel: ObservableObject {
     }
 
     @MainActor
+    func deletePhotos(with metadatas: [tableMetadata]) async {
+        guard !isLoadingPopupVisible else { return }
+        isLoadingPopupVisible = true
+        defer {
+            isLoadingPopupVisible = false
+            AlbumsManager.shared.syncAlbums(for: account)
+        }
+
+        for metadata in metadatas where metadata.account == account {
+            guard let photo = photos.first(where: { $0.metadata.fileId == metadata.fileId }) else { continue }
+            let error = await deletePhotoFromAlbum(photo, metadata: metadata)
+            guard error == .success else {
+                await showErrorBanner(windowScene: windowScene, text: error.errorDescription)
+                return
+            }
+            photos.removeAll { $0.id == photo.id }
+            persistPhotosAfterRemoval()
+            // Removal comes from the media viewer: close it to return to the album.
+            NCMediaViewerPresenter.shared.dismiss()
+        }
+    }
+
+    @MainActor
     private func persistPhotosAfterRemoval() {
         AlbumsManager.shared.invalidatePhotoRequest(for: album)
         NCManageDatabase.shared.replaceAlbumPhotos(photos.map(\.metadata), album: album)
@@ -249,8 +289,34 @@ class AlbumDetailsViewModel: ObservableObject {
                 self.loadAlbumPhotos(force: true)
             } catch {
                 self.isLoadingPopupVisible = false
-                let error = (error as? NKError) ?? NKError(error: error)
-                await showErrorBanner(windowScene: self.windowScene, error: error)
+                // Normalize to NKError
+                let nkError: NKError = (error as? NKError) ?? NKError(error: error)
+
+                // Prefer friendly info alert for duplicate album names
+                let conflictCode = NCGlobal.shared.errorConflict // e.g., 409
+                let duplicateHTTPCode = 405 // as observed in nested NKError in some cases
+                let preconditionFailedCode = 412 // The destination already exists
+
+                // Extract possible nested NKError code if present
+                let nestedCode: Int? = (nkError.error as? NKError)?.errorCode
+
+                let isDuplicate = (
+                    nkError.errorCode == conflictCode ||
+                    nkError.errorCode == duplicateHTTPCode ||
+                    nkError.errorCode == preconditionFailedCode ||
+                    nestedCode == conflictCode ||
+                    nestedCode == duplicateHTTPCode ||
+                    nestedCode == preconditionFailedCode
+                )
+
+                if isDuplicate {
+                    let message = NSLocalizedString("_album_already_exists_", comment: "Album already exists")
+                    let conflict = NKError(errorCode: conflictCode, errorDescription: message)
+                    await showErrorBanner(windowScene: self.windowScene, error: conflict)
+                } else {
+                    // Other errors: show original normalized error
+                    await showErrorBanner(windowScene: self.windowScene, error: nkError)
+                }
             }
         }
     }
@@ -288,3 +354,4 @@ class AlbumDetailsViewModel: ObservableObject {
         }
     }
 }
+

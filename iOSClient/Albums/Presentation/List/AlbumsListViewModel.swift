@@ -73,6 +73,23 @@ class AlbumsListViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
+    private func validateAlbumName(_ name: String) -> [String] {
+
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if trimmed.isEmpty {
+            return [NSLocalizedString("_albums_list_album_name_validation_nonempty_", comment: "")]
+        } else if trimmed.count < 1 {
+            return [NSLocalizedString("_albums_list_album_name_validation_min_length_", comment: "")]
+        } else if trimmed.count > 120 {
+            return [NSLocalizedString("_albums_list_album_name_validation_max_length_", comment: "")]
+        } else if trimmed.contains("/") || trimmed.contains("\\") {
+            return [NSLocalizedString("_albums_list_album_name_validation_specials_", comment: "")]
+        }
+
+        return []
+    }
+
     // MARK: - Events
     func onAlbumClicked(_ album: Album) {
         guard !isNavigatingToDetails else { return }
@@ -148,7 +165,22 @@ class AlbumsListViewModel: ObservableObject {
                 }
             case .failure(let error):
                 Task {
-                    await showErrorBanner(windowScene: self?.windowScene, error: error)
+                    let nkError = NKError(error: error)
+                    // Prefer friendly info alert for duplicate album names (conflict-like codes)
+                    let conflictCode = NCGlobal.shared.errorConflict
+                    let duplicateHTTPCode = 405 // As observed in nested NKError
+
+                    // Extract possible nested NKError code if present
+                    let nestedCode: Int? = (nkError.error as? NKError)?.errorCode
+
+                    if nestedCode == duplicateHTTPCode || nestedCode == conflictCode || nkError.errorCode == conflictCode || nkError.errorCode == duplicateHTTPCode {
+                        let message = NSLocalizedString("_album_already_exists_", comment: "Album already exists")
+                        let conflict = NKError(errorCode: conflictCode, errorDescription: message)
+                        await showErrorBanner(windowScene: self?.windowScene, error: conflict)
+                    } else {
+                        // Other errors
+                        await showErrorBanner(windowScene: self?.windowScene, error: error)
+                    }
                 }
             }
         }
@@ -179,3 +211,4 @@ class AlbumsListViewModel: ObservableObject {
         }
     }
 }
+
