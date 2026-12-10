@@ -36,7 +36,7 @@ extension NCTrashCellProtocol where Self: UICollectionViewCell {
             self.labelInfo?.text = dateFormatter.string(from: tableTrash.trashbinDeletionTime as Date)
         }
         if tableTrash.directory {
-            self.image.image = NCImageCache.shared.getFolder(account: tableTrash.account)
+            self.image.image = NCImageCache.shared.getFolder()
         } else {
             self.image.image = image
             self.labelInfo?.text = (self.labelInfo?.text ?? "") + " · " + NCUtilityFileSystem().transformedSize(tableTrash.size)
