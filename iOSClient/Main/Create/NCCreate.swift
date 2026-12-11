@@ -39,7 +39,8 @@ class NCCreate: NSObject {
                                     editorId: String,
                                     creatorId: String,
                                     templateId: String,
-                                    session: NCSession.Session) async {
+                                    session: NCSession.Session,
+                                    setupViewController: UIViewController? = nil) async {
         let windowScene = SceneManager.shared.getWindowScene(controller: controller)
         guard let viewController = controller.currentViewController(),
               let adapter = NCDirectEditorAdapter.resolve(from: [editorId]) else {
@@ -66,14 +67,29 @@ class NCCreate: NSObject {
             return
         }
 
-        await openCreatedFile(
-            serverUrlFileName: serverUrlFileName,
-            editorId: editorId,
-            editorURL: editorURL,
-            session: session,
-            controller: controller,
-            viewController: viewController
-        )
+        if let setupViewController {
+            setupViewController.dismiss(animated: true) {
+                Task { @MainActor in
+                    await self.openCreatedFile(
+                        serverUrlFileName: serverUrlFileName,
+                        editorId: editorId,
+                        editorURL: editorURL,
+                        session: session,
+                        controller: controller,
+                        viewController: viewController
+                    )
+                }
+            }
+        } else {
+            await openCreatedFile(
+                serverUrlFileName: serverUrlFileName,
+                editorId: editorId,
+                editorURL: editorURL,
+                session: session,
+                controller: controller,
+                viewController: viewController
+            )
+        }
     }
 
     @MainActor
@@ -81,7 +97,8 @@ class NCCreate: NSObject {
                                        serverUrl: String,
                                        fileName: String,
                                        templateId: String,
-                                       session: NCSession.Session) async {
+                                       session: NCSession.Session,
+                                       setupViewController: UIViewController? = nil) async {
         let windowScene = SceneManager.shared.getWindowScene(controller: controller)
         guard let viewController = controller.currentViewController() else {
             return
@@ -103,14 +120,29 @@ class NCCreate: NSObject {
             return
         }
 
-        await openCreatedFile(
-            serverUrlFileName: serverUrlFileName,
-            editorId: NCGlobal.shared.editorCollabora,
-            editorURL: editorURL,
-            session: session,
-            controller: controller,
-            viewController: viewController
-        )
+        if let setupViewController {
+            setupViewController.dismiss(animated: true) {
+                Task { @MainActor in
+                    await self.openCreatedFile(
+                        serverUrlFileName: serverUrlFileName,
+                        editorId: NCGlobal.shared.editorCollabora,
+                        editorURL: editorURL,
+                        session: session,
+                        controller: controller,
+                        viewController: viewController
+                    )
+                }
+            }
+        } else {
+            await openCreatedFile(
+                serverUrlFileName: serverUrlFileName,
+                editorId: NCGlobal.shared.editorCollabora,
+                editorURL: editorURL,
+                session: session,
+                controller: controller,
+                viewController: viewController
+            )
+        }
     }
 
     func getDirectEditingTemplates(editorId: String,
@@ -212,22 +244,22 @@ class NCCreate: NSObject {
         NCNetworking.shared.readFile(serverUrlFileName: metadata.serverUrlFileName, account: metadata.account) { _, metadata, file, error in
             Task { @MainActor in
                 if let metadata, let file, error == .success {
-                    var pages: [NCBrandOptions.NCInfoPagingTab] = []
-                    let shareNavigationController = UIStoryboard(name: "NCShare", bundle: nil).instantiateInitialViewController() as? UINavigationController
-                    let shareViewController = shareNavigationController?.topViewController as? NCSharePaging
-
-                    for value in NCBrandOptions.NCInfoPagingTab.allCases {
-                        pages.append(value)
-                    }
-                    if capabilities.activity.isEmpty, let idx = pages.firstIndex(of: .activity) {
-                        pages.remove(at: idx)
-                    }
-                    if !metadata.isSharable(), let idx = pages.firstIndex(of: .sharing) {
-                        pages.remove(at: idx)
-                    }
-                    if !capabilities.governanceEnabled, let idx = pages.firstIndex(of: .details) {
-                        pages.remove(at: idx)
-                    }
+//                    var pages: [NCBrandOptions.NCInfoPagingTab] = []
+//                    let shareNavigationController = UIStoryboard(name: "NCShare", bundle: nil).instantiateInitialViewController() as? UINavigationController
+//                    let shareViewController = shareNavigationController?.topViewController as? NCSharePaging
+//
+//                    for value in NCBrandOptions.NCInfoPagingTab.allCases {
+//                        pages.append(value)
+//                    }
+//                    if capabilities.activity.isEmpty, let idx = pages.firstIndex(of: .activity) {
+//                        pages.remove(at: idx)
+//                    }
+//                    if !metadata.isSharable(), let idx = pages.firstIndex(of: .sharing) {
+//                        pages.remove(at: idx)
+//                    }
+//                    if !capabilities.governanceEnabled, let idx = pages.firstIndex(of: .details) {
+//                        pages.remove(at: idx)
+//                    }
 
                     if capabilities.unifiedSharingEnabled {
                         // Unified Sharing NC 35
@@ -250,22 +282,29 @@ class NCCreate: NSObject {
                         }
                     }
 
-                    shareViewController?.pages = pages
+                    let shareNavigationController = UIStoryboard(name: "NCShare", bundle: nil).instantiateInitialViewController() as? UINavigationController
+                    let shareViewController = shareNavigationController?.topViewController as? NCShare
                     shareViewController?.metadata = metadata
-                    shareViewController?.controller = controller
-
-                    if pages.contains(page) {
-                        shareViewController?.page = page
-                    } else if let page = pages.first {
-                        shareViewController?.page = page
-                    } else {
-                        return
-                    }
-
                     shareNavigationController?.modalPresentationStyle = .formSheet
                     if let shareNavigationController = shareNavigationController {
-                        presentViewController?.present(shareNavigationController, animated: true, completion: nil)
+                        controller.present(shareNavigationController, animated: true, completion: nil)
                     }
+//                    shareViewController?.pages = pages
+//                    shareViewController?.metadata = metadata
+//                    shareViewController?.controller = controller
+//
+//                    if pages.contains(page) {
+//                        shareViewController?.page = page
+//                    } else if let page = pages.first {
+//                        shareViewController?.page = page
+//                    } else {
+//                        return
+//                    }
+//
+//                    shareNavigationController?.modalPresentationStyle = .formSheet
+//                    if let shareNavigationController = shareNavigationController {
+//                        presentViewController?.present(shareNavigationController, animated: true, completion: nil)
+//                    }
                 }
             }
         }
