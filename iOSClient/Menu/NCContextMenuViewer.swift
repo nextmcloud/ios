@@ -9,7 +9,7 @@ import NextcloudKit
 /// See ``NCViewerImage``, ``NCViewerMedia``, ``NCViewerPDF`` for usage details.
 @MainActor
 class NCContextMenuViewer: NSObject {
-    let metadata: tableMetadata
+    var metadata: tableMetadata
     let controller: NCMainTabBarController?
     let viewController: UIViewController?
     let webView: Bool
@@ -35,6 +35,11 @@ class NCContextMenuViewer: NSObject {
     }
 
     func viewMenu() -> UIMenu? {
+        if let metadata = database.getMetadataFromOcId(metadata.ocId) {
+            self.metadata = metadata
+        } else {
+            // Optionally: fetch metadata, show spinner or delay menu, then reload
+        }
         guard let controller,
               let capabilities = NCNetworking.shared.capabilities[metadata.account] else {
             return nil
@@ -44,18 +49,6 @@ class NCContextMenuViewer: NSObject {
         var menuElements: [UIMenuElement] = []
         let localFile = database.getTableLocalFile(predicate: NSPredicate(format: "ocId == %@", metadata.ocId))
         let isOffline = localFile?.offline == true
-
-        if !webView,
-           metadata.canShare {
-            topMenuItems.append(
-                NCContextMenuActions.share(
-                    metadatas: [metadata],
-                    controller: controller,
-                    presentViewController: viewController,
-                    sender: sender
-                )
-            )
-        }
 
         if shouldShowDetails(for: capabilities) {
             topMenuItems.append(
@@ -67,17 +60,26 @@ class NCContextMenuViewer: NSObject {
             )
         }
 
-        // FAVORITE
-        if !metadata.lock {
+        if !metadata.lock, !metadata.isDirectoryE2EE, !metadata.e2eEncrypted {
             topMenuItems.append(NCContextMenuActions.favorite(metadata: metadata))
         }
 
-        // VIEW IN FOLDER
+        if !webView,
+           metadata.canShare {
+            menuElements.append(
+                NCContextMenuActions.share(
+                    metadatas: [metadata],
+                    controller: controller,
+                    presentViewController: viewController,
+                    sender: sender
+                )
+            )
+        }
+
         if !webView {
             menuElements.append(makeViewInFolderAction(metadata: metadata, controller: controller, viewController: viewController))
         }
 
-        // OFFLINE
         if !webView,
            metadata.canSetAsAvailableOffline {
             menuElements.append(NCContextMenuActions.setAvailableOffline(metadatas: [metadata], isAnyOffline: isOffline, controller: controller))
@@ -90,29 +92,12 @@ class NCContextMenuViewer: NSObject {
         }
 
         //
-        // RENAME
+        // SAVE CAMERA ROLL
         //
-//        if !webView, metadata.isRenameable, !metadata.isDirectoryE2EE {
-//            menuElements.append(
-//                UIAction(
-//                    title: NSLocalizedString("_rename_", comment: ""),
-//                    image: NCUtility().loadImage(named: "rename", colors: [NCBrandColor.shared.iconImageColor]).withTintColor(NCBrandColor.shared.iconImageColor),
-//                    ) { _ in
-//
-//                        if let vcRename = UIStoryboard(name: "NCRenameFile", bundle: nil).instantiateInitialViewController() as? NCRenameFile {
-//
-//                            vcRename.metadata = metadata
-//                            vcRename.disableChangeExt = true
-////                                vcRename.imagePreview = imageIcon
-////                                vcRename.indexPath = indexPath
-//
-//                            let popup = NCPopupViewController(contentController: vcRename, popupWidth: vcRename.width, popupHeight: vcRename.height)
-//
-//                            controller.present(popup, animated: true)
-//                        }
-//                    }
-//                )
-//        }
+        if !webView, metadata.isSavebleInCameraRoll {
+            menuElements.append(NCContextMenuActions.saveMediaAction(selectedMediaMetadatas: [metadata], controller: controller))
+        }
+
         if !webView,
            metadata.isRenameable {
             menuElements.append(NCContextMenuActions.rename(
@@ -126,26 +111,6 @@ class NCContextMenuViewer: NSObject {
         }
 
         //
-        // SAVE CAMERA ROLL
-        //
-        if !webView, metadata.isSavebleInCameraRoll {
-            menuElements.append(ContextMenuActions.saveMediaAction(selectedMediaMetadatas: [metadata], controller: controller))
-        }
-
-        // COPY - MOVE
-        if !webView,
-           metadata.isCopyableMovable {
-            menuElements.append(NCContextMenuActions.moveOrCopy(metadatas: [metadata], account: metadata.account, controller: controller))
-        }
-
-        // LIVE PHOTO
-        if !webView,
-           NCNetworking.shared.isOnline,
-           let metadataMOV = NCManageDatabase.shared.getMetadataLivePhoto(metadata: metadata) {
-            menuElements.append(NCContextMenuActions.saveLivePhoto(metadata: metadata, metadataMOV: metadataMOV, windowScene: windowScene))
-        }
-
-        //
         // ADD TO ALBUM
         //
         // Check if file is image or video and add "Add to Album" action
@@ -155,39 +120,33 @@ class NCContextMenuViewer: NSObject {
                 image: NCUtility().loadImage(named: "plus", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor),
                 handler: { _ in
                     // Present existing albums UI to add this media item
-                    NCMediaNavigationController.presentExistingAlbums(presentingController: controller, selectedPhotos: [metadata.ocId], account: metadata.account)
+                    NCMediaNavigationController.presentExistingAlbums(controller: controller, selectedPhotos: [self.metadata.ocId])
                 }
             ))
         }
-
-//        // COPY - MOVE
-//        if !webView, metadata.isCopyableMovable {
-//            menuElements.append(ContextMenuActions.moveOrCopy(
-//                metadatas: [metadata],
-//                account: metadata.account,
-//                controller: controller
-//            ))
-//        }
-
-        // COPY IN PASTEBOARD
-        if !webView, metadata.isCopyableInPasteboard, !metadata.isDirectoryE2EE {
-//                menuElements.append(ContextMenuActions.copyAction(fileSelect: [metadata.ocId], controller: controller))
+        
+        if !webView,
+           metadata.isCopyableMovable {
+            menuElements.append(NCContextMenuActions.moveOrCopy(metadatas: [metadata], account: metadata.account, controller: controller))
         }
 
-        // PDF ACTIONS
+        if !webView,
+           NCNetworking.shared.isOnline,
+           let metadataMOV = NCManageDatabase.shared.getMetadataLivePhoto(metadata: metadata) {
+            menuElements.append(NCContextMenuActions.saveLivePhoto(metadata: metadata, metadataMOV: metadataMOV, windowScene: windowScene))
+        }
+
         if !webView,
            metadata.isPDF {
             menuElements.append(contentsOf: makePDFActions())
         }
 
-        // MODIFY WITH QUICK LOOK
         if !webView,
            metadata.isImage,
            utilityFileSystem.fileSizeIfExists(metadata) {
             menuElements.append(makeModifyPhoto())
         }
 
-        // DELETE
         if !webView,
            metadata.isDeletable {
             menuElements.append(UIMenu(options: .displayInline, children: [
@@ -308,7 +267,7 @@ class NCContextMenuViewer: NSObject {
     // MARK: - Private Action Makers
 
     private func shouldShowDetails(for capabilities: NKCapabilities.Capabilities) -> Bool {
-        capabilities.fileSharingApiEnabled || capabilities.filesComments || !capabilities.activity.isEmpty
+        capabilities.fileSharingApiEnabled || capabilities.filesComments || !capabilities.activity.isEmpty // !metadata.isDirectoryE2EE, !metadata.e2eEncrypted
     }
 
     private func makeViewInFolderAction(metadata: tableMetadata, controller: NCMainTabBarController, viewController: UIViewController?) -> UIAction {

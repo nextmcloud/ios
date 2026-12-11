@@ -27,7 +27,7 @@ enum NCContextMenuActions {
     ) -> UIAction {
         UIAction(
             title: NSLocalizedString("_details_", comment: ""),
-            image: NCUtility().loadImage(named: "info.circle.fill")
+            image: UIImage(named: "share")!.withTintColor(NCBrandColor.shared.iconImageColor)
         ) { _ in
             NCCreate().createShare(
                 controller: controller,
@@ -47,7 +47,7 @@ enum NCContextMenuActions {
                 ? NSLocalizedString("_remove_favorites_", comment: "")
                 : NSLocalizedString("_add_favorites_", comment: ""),
             image: NCUtility().loadImage(
-                named: metadata.favorite ? "star.slash.fill" : "star.fill",
+                named: metadata.favorite ? "star" : "star.fill",
                 colors: [NCBrandColor.shared.yellowFavorite]
             )
         ) { _ in
@@ -66,8 +66,8 @@ enum NCContextMenuActions {
         completion: (() -> Void)? = nil
     ) -> UIAction {
         UIAction(
-            title: NSLocalizedString("_share_", comment: ""),
-            image: NCUtility().loadImage(named: "square.and.arrow.up.fill")
+            title: NSLocalizedString("_open_in_", comment: ""),
+            image:  NCUtility().loadImage(named: "open_file",colors: [NCBrandColor.shared.iconImageColor]).withTintColor(NCBrandColor.shared.iconImageColor)
         ) { _ in
             Task { @MainActor in
                 await NCCreate().createActivityViewController(
@@ -100,16 +100,39 @@ enum NCContextMenuActions {
         presentViewController: UIViewController? = nil,
         completion: (() -> Void)? = nil
     ) -> UIAction {
-        UIAction(
-            title: NSLocalizedString("_delete_", comment: ""),
+
+        let isAlbum = controller?.selectedIndex == NCGlobal.shared.selectedTabIndexAlbum
+
+        let isFolder = metadatas.first?.directory ?? false
+
+        let titleKey: String
+        let messageKey: String
+
+        if isAlbum {
+            titleKey = "_remove_from_album_"
+            messageKey = "_want_remove_from_album_"
+        } else if isFolder {
+            titleKey = "_delete_folder_"
+            messageKey = "_want_delete_"
+        } else {
+            titleKey = "_delete_file_"
+            messageKey = "_want_delete_"
+        }
+
+        let titleDelete = NSLocalizedString(titleKey, comment: "")
+        let msgDelete = NSLocalizedString(messageKey, comment: "")
+
+        return UIAction(
+            title: titleDelete,
             image: NCUtility().loadImage(named: "trash"),
             attributes: [.destructive]
         ) { _ in
             let alert = UIAlertController.alertDeleteFileOrFolder(
-                titleString: NSLocalizedString("_delete_", comment: "") + "?",
-                message: NSLocalizedString("_want_delete_", comment: ""),
+                titleString: titleDelete + "?",
+                message: msgDelete,
                 canDeleteServer: true,
-                metadatas: metadatas
+                metadatas: metadatas,
+                isAlbumTabSelected: isAlbum
             ) { _ in
                 completion?()
             }
@@ -127,7 +150,7 @@ enum NCContextMenuActions {
             title: isAnyOffline
                 ? NSLocalizedString("_remove_available_offline_", comment: "")
                 : NSLocalizedString("_set_available_offline_", comment: ""),
-            image: UIImage(systemName: "icloud.and.arrow.down")
+            image: UIImage(named: "cloudDownload")?.withTintColor(NCBrandColor.shared.iconImageColor)
         ) { _ in
             if !isAnyOffline, metadatas.count > 3 {
                 let alert = UIAlertController(
@@ -162,7 +185,7 @@ enum NCContextMenuActions {
     ) -> UIAction {
         UIAction(
             title: NSLocalizedString("_save_as_scan_", comment: ""),
-            image: NCUtility().loadImage(named: "doc.viewfinder", colors: [NCBrandColor.shared.iconImageColor])
+            image: NCUtility().loadImage(named: "doc.viewfinder", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor)
         ) { _ in
             Task {
                 if NCUtilityFileSystem().fileProviderStorageExists(metadata) {
@@ -198,7 +221,7 @@ enum NCContextMenuActions {
     ) -> UIAction {
         UIAction(
             title: NSLocalizedString("_rename_", comment: ""),
-            image: NCUtility().loadImage(named: "text.cursor", colors: [NCBrandColor.shared.iconImageColor])
+            image: NCUtility().loadImage(named: "rename", colors: [NCBrandColor.shared.iconImageColor]).withTintColor(NCBrandColor.shared.iconImageColor),
         ) { _ in
             Task { @MainActor in
                 let capabilities = await NKCapabilities.shared.getCapabilities(for: metadata.account)
@@ -248,7 +271,7 @@ enum NCContextMenuActions {
     ) -> UIAction {
         UIAction(
             title: NSLocalizedString("_move_or_copy_", comment: ""),
-            image: UIImage(systemName: "rectangle.portrait.and.arrow.right")
+            image: NCUtility().loadImage(named: "move", colors: [NCBrandColor.shared.iconImageColor]).withTintColor(NCBrandColor.shared.iconImageColor)
         ) { _ in
             Task { @MainActor in
                 guard let controller else {
@@ -332,7 +355,7 @@ enum NCContextMenuActions {
                 Task {
                     if NCUtilityFileSystem().fileProviderStorageExists(metadata) {
                         await NCNetworking.shared.transferDispatcher.notifyAllDelegates { delegate in
-                            delegate.transferChange(status: NCGlobal.shared.networkingStatusDownloaded,
+                            delegate.transferChange(networkingStatus: NCGlobal.shared.networkingStatusDownloaded,
                                                     account: metadata.account,
                                                     fileName: metadata.fileName,
                                                     serverUrl: metadata.serverUrl,
