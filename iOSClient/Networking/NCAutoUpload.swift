@@ -28,26 +28,6 @@ class NCAutoUpload: NSObject {
         guard networking.isOnline else {
             return 0
         }
-        let tblAccounts = await NCManageDatabase.shared.getTableAccountsAsync(predicate: NSPredicate(format: "autoUploadStart == true"))
-        for tblAccount in tblAccounts {
-
-            let accountAutoUploadFileName = NCManageDatabase.shared.getAccountAutoUploadFileName(account: tblAccount.account)
-            if(accountAutoUploadFileName == "Kamera-Medien" || accountAutoUploadFileName == "Camera-Media"){
-                //set autoupload folder as per locale
-                if(accountAutoUploadFileName != NCBrandOptions.shared.folderDefaultAutoUpload){
-                    //set auto upload as per locale
-                    print("auto upload folder set here....")
-                    await NCManageDatabase.shared.setAccountAutoUploadFileNameAsync(NCBrandOptions.shared.folderDefaultAutoUpload)
-                }
-            }
-            let albumIds = NCPreferences().getAutoUploadAlbumIds(account: tblAccount.account)
-            let assetCollections = PHAssetCollection.allAlbums.filter({albumIds.contains($0.localIdentifier)})
-            let result = await getCameraRollAssets(controller: nil, assetCollections: assetCollections, tblAccount: tableAccount(value: tblAccount))
-            if let assets = result.assets, !assets.isEmpty, let fileNames = result.fileNames {
-                let item = await uploadAssets(controller: nil, tblAccount: tblAccount, assets: assets, fileNames: fileNames)
-                counter += item
-            }
-        }
 
         guard let account = await database.getTableAccountAsync(predicate: NSPredicate(format: "autoUploadStart == true")) else {
             return 0
@@ -122,8 +102,8 @@ class NCAutoUpload: NSObject {
     private func uploadAssets(controller: NCMainTabBarController?,
                               tblAccount: tableAccount,
                               assets: [PHAsset],
-                              filterExistingQueue: Bool,
-                              fileNames: [String]) async -> Int {
+                              fileNames: [String],
+                              filterExistingQueue: Bool) async -> Int {
         let capabilities = await NKCapabilities.shared.getCapabilities(for: tblAccount.account)
         let autoMkcol = NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v33)
         let session = NCSession.shared.getSession(account: tblAccount.account)
@@ -165,8 +145,12 @@ class NCAutoUpload: NSObject {
 
             let fileName = fileSystem.createFileName(asset.originalFilename, fileDate: asset.creationDate ?? Date(), fileType: mediaType)
 
-            // Convert HEIC if compatibility mode is on
-            let fileNameCompatible = formatCompatibility && (fileName as NSString).pathExtension.lowercased() == "heic" ? (fileName as NSString).deletingPathExtension + ".jpg" : fileName
+            let sourceFileExtension = (fileName as NSString).pathExtension.lowercased()
+            let fileNameCompatible = NCCameraRoll.outputFileName(
+                for: fileName,
+                sourceFileExtension: sourceFileExtension,
+                nativeFormat: !formatCompatibility
+            )
 
             let pairedFileName = (fileNameCompatible as NSString).deletingPathExtension + ".mov"
             if knownFiles.isFileUploaded(fileName: fileName, fileNameCompatible: fileNameCompatible, pairedFileName: pairedFileName, isLivePhoto: isLivePhoto) {
@@ -186,7 +170,7 @@ class NCAutoUpload: NSObject {
             let uploadSession = onWWAN ? self.networking.sessionUploadBackgroundWWan : self.networking.sessionUploadBackground
 
             let metadata = await NCManageDatabaseCreateMetadata().createMetadataAsync(
-                fileName: fileName,
+                fileName: fileNameCompatible,
                 ocId: UUID().uuidString,
                 serverUrl: serverUrl,
                 session: session,
