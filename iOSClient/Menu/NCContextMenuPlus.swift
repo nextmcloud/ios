@@ -32,11 +32,11 @@ class NCContextMenuPlus: NSObject {
     nonisolated static func menuInfo(for ext: String) -> CreatorMenuInfo? {
         switch ext.lowercased() {
         case "docx":
-            return CreatorMenuInfo(titleKey: "_create_new_document_", documentType: "document", icon: "doc.text", sortOrder: 0)
+            return CreatorMenuInfo(titleKey: "_create_new_document_", documentType: "document", icon: "create_file_document", sortOrder: 0)
         case "xlsx":
-            return CreatorMenuInfo(titleKey: "_create_new_spreadsheet_", documentType: "spreadsheet", icon: "tablecells", sortOrder: 1)
+            return CreatorMenuInfo(titleKey: "_create_new_spreadsheet_", documentType: "spreadsheet", icon: "create_file_xls", sortOrder: 1)
         case "pptx":
-            return CreatorMenuInfo(titleKey: "_create_new_presentation_", documentType: "presentation", icon: "play.rectangle", sortOrder: 2)
+            return CreatorMenuInfo(titleKey: "_create_new_presentation_", documentType: "presentation", icon: "create_file_ppt", sortOrder: 2)
         default:
             return nil
         }
@@ -73,7 +73,7 @@ class NCContextMenuPlus: NSObject {
         let isNetworkReachable = NextcloudKit.shared.isNetworkReachable()
         let isEndToEndEnabled = NCPreferences().isEndToEndEnabled(account: session.account)
         let titleCreateFolder = isDirectoryE2EE ? NSLocalizedString("_create_folder_e2ee_", comment: "") : NSLocalizedString("_create_folder_", comment: "")
-        let imageCreateFolder = isDirectoryE2EE ? NCImageCache.shared.getFolderEncrypted(account: session.account) : NCImageCache.shared.getFolder(account: session.account)
+        let imageCreateFolder = isDirectoryE2EE ? NCImageCache.shared.getFolderEncrypted() : NCImageCache.shared.getFolder()
         let creatorsByEditor = Dictionary(grouping: capabilities.directEditingCreators, by: \.editor)
         let currentMenuSignature = makeMenuSignature(capabilities: capabilities, account: session.account,
                                                      serverUrl: serverUrl, isEndToEndEnabled: isEndToEndEnabled)
@@ -91,7 +91,7 @@ class NCContextMenuPlus: NSObject {
         // ACTION
         //
         menuUploadElements.append(UIAction(title: NSLocalizedString("_upload_photos_videos_", comment: ""),
-                                           image: utility.loadImage(named: "photo", colors: [NCBrandColor.shared.iconImageColor])) { _ in
+                                           image: UIImage(named: "file_photo_menu")!.image(color: NCBrandColor.shared.iconImageColor, size: 24).withTintColor(NCBrandColor.shared.iconImageColor)) { _ in
             NCAskAuthorization().askAuthorizationPhotoLibrary(controller: controller) { hasPermission in
                 if hasPermission {
                     DispatchQueue.main.async {
@@ -102,21 +102,21 @@ class NCContextMenuPlus: NSObject {
         })
 
         menuUploadElements.append(UIAction(title: NSLocalizedString("_upload_file_", comment: ""),
-                                           image: utility.loadImage(named: "doc", colors: [NCBrandColor.shared.iconImageColor])) { _ in
+                                           image: UIImage(named: "uploadFile")!.image(color: NCBrandColor.shared.iconImageColor, size: 24).withTintColor(NCBrandColor.shared.iconImageColor)) { _ in
             DispatchQueue.main.async {
                 controller.documentPickerViewController = NCDocumentPickerViewController(controller: controller, isViewerMedia: false, allowsMultipleSelection: true)
             }
         })
 
         menuCaptureElements.append(UIAction(title: NSLocalizedString("_scans_document_", comment: ""),
-                                           image: utility.loadImage(named: "doc.text.viewfinder", colors: [NCBrandColor.shared.iconImageColor])) { _ in
+                                            image: utility.loadImage(named: "scan", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor)) { _ in
             DispatchQueue.main.async {
                 NCDocumentCamera.shared.openScannerDocument(viewController: controller)
             }
         })
 
         menuCaptureElements.append(UIAction(title: NSLocalizedString("_create_voice_memo_", comment: ""),
-                                           image: utility.loadImage(named: "mic", colors: [NCBrandColor.shared.iconImageColor])) { _ in
+                                            image: UIImage(named: "microphoneMenu")!.image(color: NCBrandColor.shared.iconImageColor, size: 24).withTintColor(NCBrandColor.shared.iconImageColor)) { _ in
             NCAskAuthorization().askAuthorizationAudioRecord(controller: controller) { hasPermission in
                 if hasPermission {
                     DispatchQueue.main.async {
@@ -157,7 +157,7 @@ class NCContextMenuPlus: NSObject {
            isEndToEndEnabled,
            isNetworkReachable {
             menuFolderElements.append(UIAction(title: NSLocalizedString("_create_folder_e2ee_", comment: ""),
-                                               image: NCImageCache.shared.getFolderEncrypted(account: session.account)) { _ in
+                                               image: NCImageCache.shared.getFolderEncrypted()) { _ in
                 DispatchQueue.main.async {
                     let alertController = UIAlertController.createFolderWith(
                         serverUrl: serverUrl,
@@ -190,7 +190,7 @@ class NCContextMenuPlus: NSObject {
                 menuTextElements.append(
                     UIAction(
                         title: NSLocalizedString("_add_folder_info_", comment: ""),
-                        image: utility.loadImage(named: "list.dash.header.rectangle", colors: [NCBrandColor.shared.iconImageColor])) { _ in
+                        image: UIImage(named: "addFolderInfo")!.image(color: NCBrandColor.shared.iconImageColor, size: 24).withTintColor(NCBrandColor.shared.iconImageColor)) { _ in
                             Task { @MainActor in
                                 let createDocument = NCCreate()
                                 let fileName = await NCNetworking.shared.createFileName(
@@ -217,7 +217,7 @@ class NCContextMenuPlus: NSObject {
                !isDirectoryE2EE,
                isNetworkReachable {
                 menuTextElements.append(UIAction(title: NSLocalizedString("_add_folder_info_", comment: ""),
-                                                       image: utility.loadImage(named: "list.dash.header.rectangle", colors: [NCBrandColor.shared.iconImageColor])) { _ in
+                                                 image: UIImage(named: "addFolderInfo")!.image(color: NCBrandColor.shared.iconImageColor, size: 24).withTintColor(NCBrandColor.shared.iconImageColor)) { _ in
                     Task { @MainActor in
                         let coordinator = NCRichWorkspaceCoordinator()
                         if let viewController = controller.currentViewController() {
@@ -235,9 +235,9 @@ class NCContextMenuPlus: NSObject {
             // COLLABORA: prefer Direct Editing and fall back to legacy Richdocuments.
             let collaboraCreators = creatorsByEditor[global.editorCollabora] ?? []
             let collaboraDocumentTypes: [(templateType: String, titleKey: String, icon: String, color: UIColor)] = [
-                ("document", "_create_new_document_", "doc.richtext", NCBrandColor.shared.documentIconColor),
-                ("spreadsheet", "_create_new_spreadsheet_", "tablecells", NCBrandColor.shared.spreadsheetIconColor),
-                ("presentation", "_create_new_presentation_", "play.rectangle", NCBrandColor.shared.presentationIconColor),
+                ("document", "_create_new_document_", "create_file_document", NCBrandColor.shared.documentIconColor),
+                ("spreadsheet", "_create_new_spreadsheet_", "create_file_xls", NCBrandColor.shared.spreadsheetIconColor),
+                ("presentation", "_create_new_presentation_", "create_file_ppt", NCBrandColor.shared.presentationIconColor),
                 ("drawing", "_create_new_diagram_", "pencil.and.outline", NCBrandColor.shared.documentIconColor)
             ]
             var collaboraStandardActions: [UIMenuElement] = []
@@ -253,47 +253,29 @@ class NCContextMenuPlus: NSObject {
 
                 let action = UIAction(
                     title: NSLocalizedString(documentType.titleKey, comment: ""),
-                    image: utility.loadImage(named: documentType.icon, colors: [documentType.color])
+                    image: utility.loadImage(named: documentType.icon)//, colors: [documentType.color])
                 ) { _ in
                     Task { @MainActor in
                         if let directEditingCreator {
-                            let createDocument = NCCreate()
-                            let fileExt: String
-                            let templateId: String
-                            if directEditingCreator.templates {
-                                let result = await createDocument.getDirectEditingTemplates(
-                                    editorId: directEditingCreator.editor,
-                                    creatorId: directEditingCreator.identifier,
-                                    fallbackExtension: directEditingCreator.ext,
-                                    account: session.account
-                                )
-                                fileExt = result.ext
-                                templateId = result.selectedTemplate.identifier
-                            } else {
-                                fileExt = directEditingCreator.ext
-                                templateId = ""
-                            }
-
-                            let fileName = await NCNetworking.shared.createFileName(
-                                fileNameBase: NSLocalizedString("_untitled_", comment: "") + "." + fileExt,
-                                account: session.account,
-                                serverUrl: serverUrl
-                            )
-                            await createDocument.createFileForDirectEditing(
-                                controller: controller,
-                                serverUrl: serverUrl,
-                                fileName: fileName,
+                            self.presentDocumentSetupForm(
+                                title: NSLocalizedString(documentType.titleKey, comment: ""),
                                 editorId: directEditingCreator.editor,
                                 creatorId: directEditingCreator.identifier,
-                                templateId: templateId,
-                                session: session
+                                templateType: documentType.templateType,
+                                serverUrl: serverUrl,
+                                fallbackExtension: directEditingCreator.ext,
+                                usesDirectEditingAPI: true,
+                                usesTemplates: directEditingCreator.templates,
+                                controller: controller
                             )
                         } else {
-                            await self.createLegacyCollaboraFile(
+                            self.presentDocumentSetupForm(
+                                title: NSLocalizedString(documentType.titleKey, comment: ""),
+                                editorId: global.editorCollabora,
                                 templateType: documentType.templateType,
-                                controller: controller,
                                 serverUrl: serverUrl,
-                                session: session
+                                usesDirectEditingAPI: false,
+                                controller: controller
                             )
                         }
                     }
@@ -338,11 +320,10 @@ class NCContextMenuPlus: NSObject {
                         creator: creator,
                         title: info.map { NSLocalizedString($0.titleKey, comment: "") } ?? creator.name,
                         image: info.map {
-                            utility.loadImage(named: $0.icon, colors: [$0.iconColor])
-                        } ?? UIImage(systemName: "doc"),
+                            utility.loadImage(named: $0.icon)//, colors: [$0.iconColor])
+                        } ?? NCImageCache.shared.getImageFile(),
                         controller: controller,
-                        serverUrl: serverUrl,
-                        session: session
+                        serverUrl: serverUrl
                     )
 
                     if info == nil {
@@ -378,7 +359,7 @@ class NCContextMenuPlus: NSObject {
                 let image: UIImage?
                 switch creator.ext {
                 case "md":
-                    image = UIImage(systemName: "text.document")
+                    image = UIImage(systemName: "file_txt_menu")
                 case "whiteboard":
                     image = UIImage(systemName: "pencil.and.scribble")
                 default:
@@ -391,7 +372,6 @@ class NCContextMenuPlus: NSObject {
                     image: image,
                     controller: controller,
                     serverUrl: serverUrl,
-                    session: session,
                     useTemplates: false
                 )
 
@@ -402,22 +382,18 @@ class NCContextMenuPlus: NSObject {
             //
             if creatorsByEditor.keys.contains(global.editorText), let creator = creatorsByEditor[global.editorText]?.first {
                 menuNextcloudTextAction = UIAction(title: NSLocalizedString("_create_nextcloudtext_document_", comment: ""),
-                                                   image: utility.loadImage(named: "text.document", colors: [NCBrandColor.shared.iconImageColor])) { _ in
+                                                   image: UIImage(named: "file_txt_menu")!.image(color: NCBrandColor.shared.iconImageColor, size: 24).withTintColor(NCBrandColor.shared.iconImageColor)) { _ in
                     Task { @MainActor in
-                        let fileName = await NCNetworking.shared.createFileName(
-                            fileNameBase: NSLocalizedString("_untitled_", comment: "") + "." + creator.ext,
-                            account: session.account,
-                            serverUrl: serverUrl
-                        )
-
-                        await NCCreate().createFileForDirectEditing(
-                            controller: controller,
-                            serverUrl: serverUrl,
-                            fileName: fileName,
+                        self.presentDocumentSetupForm(
+                            title: NSLocalizedString("_create_nextcloudtext_document_", comment: ""),
                             editorId: creator.editor,
                             creatorId: creator.identifier,
-                            templateId: "",
-                            session: session)
+                            templateType: global.editorText,
+                            serverUrl: serverUrl,
+                            fallbackExtension: creator.ext,
+                            usesDirectEditingAPI: true,
+                            controller: controller
+                        )
                     }
                 }
             }
@@ -560,43 +536,49 @@ class NCContextMenuPlus: NSObject {
                                          image: UIImage?,
                                          controller: NCMainTabBarController,
                                          serverUrl: String,
-                                         session: NCSession.Session,
                                          useTemplates: Bool = true) -> UIAction {
         UIAction(title: title, image: image) { _ in
             Task { @MainActor in
-                let createDocument = NCCreate()
-                let fileExt: String
-                let templateIdentifier: String
-                if useTemplates, creator.templates {
-                    let result = await createDocument.getDirectEditingTemplates(
-                        editorId: creator.editor,
-                        creatorId: creator.identifier,
-                        fallbackExtension: creator.ext,
-                        account: session.account
-                    )
-                    fileExt = result.ext
-                    templateIdentifier = result.selectedTemplate.identifier
-                } else {
-                    fileExt = creator.ext
-                    templateIdentifier = ""
-                }
-                let fileName = await NCNetworking.shared.createFileName(
-                    fileNameBase: NSLocalizedString("_untitled_", comment: "") + "." + fileExt,
-                    account: session.account,
-                    serverUrl: serverUrl
-                )
-
-                await createDocument.createFileForDirectEditing(
-                    controller: controller,
-                    serverUrl: serverUrl,
-                    fileName: fileName,
+                self.presentDocumentSetupForm(
+                    title: title,
                     editorId: creator.editor,
                     creatorId: creator.identifier,
-                    templateId: templateIdentifier,
-                    session: session
+                    templateType: NCContextMenuPlus.menuInfo(for: creator.ext)?.documentType ?? creator.ext,
+                    serverUrl: serverUrl,
+                    fallbackExtension: creator.ext,
+                    usesDirectEditingAPI: true,
+                    usesTemplates: useTemplates && creator.templates,
+                    controller: controller
                 )
             }
         }
+    }
+
+    private func presentDocumentSetupForm(title: String,
+                                          editorId: String,
+                                          creatorId: String = "",
+                                          templateType: String,
+                                          serverUrl: String,
+                                          fallbackExtension: String = "",
+                                          usesDirectEditingAPI: Bool,
+                                          usesTemplates: Bool = false,
+                                          controller: NCMainTabBarController) {
+        guard let navigationController = UIStoryboard(name: "NCCreateFormUploadDocuments", bundle: nil).instantiateInitialViewController(),
+              let viewController = (navigationController as? UINavigationController)?.topViewController as? NCCreateFormUploadDocuments else {
+            return
+        }
+
+        navigationController.modalPresentationStyle = .formSheet
+        viewController.editorId = editorId
+        viewController.creatorId = creatorId
+        viewController.typeTemplate = templateType
+        viewController.serverUrl = serverUrl
+        viewController.titleForm = title
+        viewController.controller = controller
+        viewController.fileNameExtension = fallbackExtension
+        viewController.usesDirectEditingAPI = usesDirectEditingAPI
+        viewController.directEditingUsesTemplates = usesTemplates
+        controller.present(navigationController, animated: true)
     }
 
     private func makeMenuSignature(capabilities: NKCapabilities.Capabilities,
@@ -613,39 +595,6 @@ class NCContextMenuPlus: NSObject {
             .joined(separator: ";")
 
         return "\(account)|\(serverUrl)|\(isEndToEndEnabled)|\(capabilities.richDocumentsEnabled)|\(creators)|\(editors)"
-    }
-
-    private func createLegacyCollaboraFile(templateType: String,
-                                           controller: NCMainTabBarController,
-                                           serverUrl: String,
-                                           session: NCSession.Session) async {
-        let createDocument = NCCreate()
-        let result = await createDocument.getLegacyRichdocumentsTemplates(
-            templateType: templateType,
-            account: session.account
-        )
-        guard result.error == .success,
-              let selectedTemplate = result.selectedTemplate else {
-            await showErrorBanner(
-                windowScene: windowScene,
-                text: result.error.errorDescription,
-                errorCode: result.error.errorCode
-            )
-            return
-        }
-
-        let fileName = await NCNetworking.shared.createFileName(
-            fileNameBase: NSLocalizedString("_untitled_", comment: "") + "." + result.ext,
-            account: session.account,
-            serverUrl: serverUrl
-        )
-        await createDocument.createLegacyRichdocumentsFile(
-            controller: controller,
-            serverUrl: serverUrl,
-            fileName: fileName,
-            templateId: String(selectedTemplate.templateId),
-            session: session
-        )
     }
 
     func updatePlusButtonEnabled(session: NCSession.Session) {
