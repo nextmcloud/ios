@@ -9,7 +9,7 @@ import NextcloudKit
 /// See ``NCViewerImage``, ``NCViewerMedia``, ``NCViewerPDF`` for usage details.
 @MainActor
 class NCContextMenuViewer: NSObject {
-    let metadata: tableMetadata
+    var metadata: tableMetadata
     let controller: NCMainTabBarController?
     let viewController: UIViewController?
     let webView: Bool
@@ -35,6 +35,9 @@ class NCContextMenuViewer: NSObject {
     }
 
     func viewMenu(preferredTopElementSize: UIMenu.ElementSize = .medium, onToggleFavorite: (() -> Void)? = nil) -> UIMenu? {
+        if let metadata = database.getMetadataFromOcId(metadata.ocId) {
+            self.metadata = metadata
+        }
         guard let controller,
               let capabilities = NCNetworking.shared.capabilities[metadata.account] else {
             return nil
@@ -72,7 +75,10 @@ class NCContextMenuViewer: NSObject {
             )
         }
 
-        if isFileOfAccount, onToggleFavorite != nil || !metadata.lock {
+        if isFileOfAccount,
+           !metadata.lock,
+           !metadata.isDirectoryE2EE,
+           !metadata.e2eEncrypted {
             topMenuItems.append(NCContextMenuActions.favorite(metadata: metadata, onToggle: onToggleFavorite))
         }
 
@@ -80,7 +86,6 @@ class NCContextMenuViewer: NSObject {
             openingActions.append(NCContextMenuActions.viewInFolder(metadata: metadata, controller: controller, viewController: viewController))
         }
 
-        // OFFLINE
         if !webView,
            metadata.isPDF {
             openingActions.append(contentsOf: makePDFActions())
@@ -136,6 +141,7 @@ class NCContextMenuViewer: NSObject {
             savingActions.append(NCContextMenuActions.saveLivePhoto(metadata: metadata, metadataMOV: metadataMOV, windowScene: windowScene))
         }
 
+
         //
         // ADD TO ALBUM
         //
@@ -146,26 +152,22 @@ class NCContextMenuViewer: NSObject {
                 image: NCUtility().loadImage(named: "plus", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor),
                 handler: { _ in
                     // Present existing albums UI to add this media item
-                    NCMediaNavigationController.presentExistingAlbums(presentingController: controller, selectedPhotos: [metadata.ocId], account: metadata.account)
+                    NCMediaNavigationController.presentExistingAlbums(controller: controller, selectedPhotos: [self.metadata.ocId])
                 }
             ))
         }
-
-//        // COPY - MOVE
-//        if !webView, metadata.isCopyableMovable {
-//            menuElements.append(ContextMenuActions.moveOrCopy(
-//                metadatas: [metadata],
-//                account: metadata.account,
-//                controller: controller
-//            ))
-//        }
-
-        // COPY IN PASTEBOARD
-        if !webView, metadata.isCopyableInPasteboard, !metadata.isDirectoryE2EE {
-//                menuElements.append(ContextMenuActions.copyAction(fileSelect: [metadata.ocId], controller: controller))
+        
+        if !webView,
+           metadata.isCopyableMovable {
+            menuElements.append(NCContextMenuActions.moveOrCopy(metadatas: [metadata], account: metadata.account, controller: controller))
         }
 
-        // PDF ACTIONS
+        if !webView,
+           NCNetworking.shared.isOnline,
+           let metadataMOV = NCManageDatabase.shared.getMetadataLivePhoto(metadata: metadata) {
+            menuElements.append(NCContextMenuActions.saveLivePhoto(metadata: metadata, metadataMOV: metadataMOV, windowScene: windowScene))
+        }
+
         if !webView,
            NCNetworking.shared.isOnline,
            metadata.isSavebleAsImage {
@@ -319,7 +321,7 @@ class NCContextMenuViewer: NSObject {
     // MARK: - Private Action Makers
 
     private func shouldShowDetails(for capabilities: NKCapabilities.Capabilities) -> Bool {
-        capabilities.fileSharingApiEnabled || capabilities.filesComments || !capabilities.activity.isEmpty
+        capabilities.fileSharingApiEnabled || capabilities.filesComments || !capabilities.activity.isEmpty // !metadata.isDirectoryE2EE, !metadata.e2eEncrypted
     }
 
     private func makePDFActions() -> [UIAction] {
