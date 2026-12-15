@@ -8,23 +8,8 @@ import NextcloudKit
 import RealmSwift
 import SwiftUI
 
-protocol NCMediaSelectionDelegate: AnyObject {
-    func didUpdateSelection(files: [String])
-}
-
 class NCMedia: UIViewController {
     @IBOutlet weak var collectionView: UICollectionView!
-    @IBOutlet weak var titleDate: UILabel!
-    @IBOutlet weak var activityIndicator: UIActivityIndicatorView!
-    @IBOutlet weak var titleConstraint: NSLayoutConstraint!
-    @IBOutlet weak var gradientView: UIView!
-    @IBOutlet weak var gradientViewHeightContsraint: NSLayoutConstraint!
-
-    // Called when initial media data has finished loading
-    var onInitialLoadCompleted: (() -> Void)?
-
-    let semaphoreSearchMedia = DispatchSemaphore(value: 1)
-    let semaphoreNotificationCenter = DispatchSemaphore(value: 1)
 
     let layout = NCMediaLayout()
     var layoutType = NCGlobal.shared.mediaLayoutRatio
@@ -37,8 +22,6 @@ class NCMedia: UIViewController {
     let imageCache = NCImageCache.shared
     let networking = NCNetworking.shared
     var dataSource = NCMediaDataSource()
-    let refreshControl = UIRefreshControl()
-    var isTop: Bool = true
     var isEditMode = false
     weak var selectionDelegate: NCMediaSelectionDelegate?
     var fileSelect: [String] = [] {
@@ -68,11 +51,9 @@ class NCMedia: UIViewController {
     var showOnlyVideos = false
     var timeIntervalSearchNewMedia: TimeInterval = 2.0
     var timerSearchNewMedia: Timer?
-    let insetsTop: CGFloat = 0//75//65
     let livePhotoImage = NCUtility().loadImage(named: "livephoto", colors: [.white])
     let playImage = NCUtility().loadImage(named: "play.fill", colors: [.white])
     var pinchGesture: UIPinchGestureRecognizer = UIPinchGestureRecognizer()
-    var metadatas: ThreadSafeArray<tableMetadata>?
 
     /// Media pinches through the same column counts on every device, up to 8: on a phone the last
     /// step is the densest overview. Only a narrow window (iPad or Mac) stops earlier.
@@ -176,6 +157,7 @@ class NCMedia: UIViewController {
         NCSession.shared.getSession(controller: tabBarController)
     }
 
+    @MainActor
     var controller: NCMainTabBarController? {
         self.tabBarController as? NCMainTabBarController
     }
@@ -195,33 +177,14 @@ class NCMedia: UIViewController {
         return pinchGesture.state == .began || pinchGesture.state == .changed
     }
 
+    @MainActor
     var sceneIdentifier: String {
         (self.tabBarController as? NCMainTabBarController)?.sceneIdentifier ?? ""
     }
 
-//    var isInGeneralPhotosSelectionContext: Bool = false
-
-    // MARK: - Programmatic Preload API
-    /// Preloads the media data (data source and initial search) so that the controller is ready when presented.
-    /// Safe to call while the media tab hasn't been opened yet. Idempotent across multiple calls.
     @MainActor
-    func preloadIfNeeded() {
-        // Avoid re-running if already completed
-        if didCompleteInitialPreload { return }
-        // Cancel any previous explicit preload
-        explicitPreloadTask?.cancel()
-        explicitPreloadTask = Task { [weak self] in
-            guard let self else { return }
-            // Ensure view is loaded to set up collectionView/layout safely
-            _ = self.view
-            // Run the same loading sequence used in view lifecycle, but explicitly
-            await self.loadDataSource()
-            await self.searchMediaUI(true)
-            self.didCompleteInitialPreload = true
-            await MainActor.run {
-                self.onInitialLoadCompleted?()
-            }
-        }
+    internal var windowScene: UIWindowScene? {
+       SceneManager.shared.getWindowScene(controller: self.tabBarController as? NCMainTabBarController)
     }
 
     // MARK: - View Life Cycle
@@ -230,7 +193,6 @@ class NCMedia: UIViewController {
         super.viewDidLoad()
 
         view.backgroundColor = .systemBackground
-        navigationController?.setNavigationBarAppearance()
 
         collectionView.register(UINib(nibName: "NCSectionFirstHeaderEmptyData", bundle: nil), forSupplementaryViewOfKind: mediaSectionHeader, withReuseIdentifier: "sectionFirstHeaderEmptyData")
         collectionView.register(UINib(nibName: "NCMediaSectionHeader", bundle: nil), forSupplementaryViewOfKind: mediaSectionHeader, withReuseIdentifier: "sectionHeader")
@@ -238,7 +200,6 @@ class NCMedia: UIViewController {
         collectionView.register(UINib(nibName: "NCMediaCell", bundle: nil), forCellWithReuseIdentifier: "mediaCell")
         collectionView.alwaysBounceVertical = true
         collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
-        collectionView.contentInset = isInGeneralPhotosSelectionContext ? UIEdgeInsets(top: 10, left: 0, bottom: 50, right: 0) : UIEdgeInsets(top: insetsTop, left: 0, bottom: 50, right: 0)
         collectionView.backgroundColor = .systemBackground
         collectionView.dragInteractionEnabled = true
         collectionView.dragDelegate = self
@@ -255,6 +216,7 @@ class NCMedia: UIViewController {
         titleDate.isHidden = true
         isEditMode = isInGeneralPhotosSelectionContext
 
+        // Gradient Layer
         gradientLayer.startPoint = CGPoint(x: 0, y: 0)
         gradientLayer.endPoint = CGPoint(x: 0, y: 1)
         gradientLayer.colors = [
@@ -270,37 +232,7 @@ class NCMedia: UIViewController {
 
         navigationItem.leftItemsSupplementBackButton = true
         navigationItem.leftBarButtonItem = nil
-
-        gradientLayer.locations = [0.0, 0.20, 0.40, 0.60, 0.75, 0.85, 0.95, 1.0]
-        gradientView.layer.insertSublayer(gradientLayer, at: 0)
-
-        activeAccount = NCManageDatabase.shared.getActiveTableAccount() ?? tableAccount()
-
-        collectionView.refreshControl = refreshControl
-        refreshControl.action(for: .valueChanged) { _ in
-            DispatchQueue.global().async {
-                Task {
-                    await self.loadDataSource()
-                    await self.searchMediaUI(true)
-                }
-            }
-            self.refreshControl.endRefreshing()
-        }
-
-        // Title + Activity indicator
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            titleConstraint.constant = 0
-        } else {
-            if #available(iOS 26.0, *) {
-                titleConstraint.constant = -44
-            } else {
-                titleConstraint.constant = -34
-            }
-        }
-
-        titleDate.text = ""
-        titleDate?.textColor = .white
-        activityIndicator.color = .white
+//        navigationController?.title = "Media"
 
         pinchGesture = UIPinchGestureRecognizer(target: self, action: #selector(handlePinchGesture(_:)))
         collectionView.addGestureRecognizer(pinchGesture)
@@ -359,6 +291,7 @@ class NCMedia: UIViewController {
             guard let self else {
                 return
             }
+
             Task {
                 await self.networkRemoveAll()
             }
@@ -385,7 +318,6 @@ class NCMedia: UIViewController {
                 delegate: self
             )
         }
-//        navigationController?.setMediaAppreance()
 
         Task { [weak self] in
             guard let self else {
@@ -422,39 +354,19 @@ class NCMedia: UIViewController {
             self.updateImageCacheWindow()
             self.updateVisibleDateRange()
         }
-        Task {
-            if !self.didCompleteInitialPreload {
-                await self.loadDataSource()
-                await self.searchMediaUI(true)
-            }
-        }
-        AnalyticsHelper.shared.trackEvent(eventName: .SCREEN_EVENT__MEDIA)
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+
+        // Re-evaluate in-app messages after viewDidAppear
+        MoEngageAnalytics.shared.displayInAppNotificationSafely(reason: "viewDidAppear")
 
         NotificationCenter.default.addObserver(self, selector: #selector(enterForeground(_:)), name: UIApplication.willEnterForegroundNotification, object: nil)
 
         Task { [weak self] in
             await self?.loadDataSource()
         }
-        // Re-evaluate in-app messages after viewDidAppear
-        MoEngageAnalytics.shared.displayInAppNotificationSafely(reason: "viewDidAppear")
-
-        Task {
-            await networking.transferDispatcher.addDelegate(self)
-        }
-
-        NotificationCenter.default.addObserver(self, selector: #selector(copyMoveFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterCopyMoveFile), object: nil)
-
-        NotificationCenter.default.addObserver(self, selector: #selector(enterForeground(_:)), name: UIApplication.willEnterForegroundNotification, object: nil)
-
-        if !didCompleteInitialPreload {
-            onInitialLoadCompleted?()
-        }
-
-        searchNewMedia()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -480,9 +392,11 @@ class NCMedia: UIViewController {
             await self.networkRemoveAll()
         }
 
-        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterCopyMoveFile), object: nil)
-
-        NotificationCenter.default.removeObserver(self, name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.removeObserver(
+            self,
+            name: UIApplication.willEnterForegroundNotification,
+            object: nil
+        )
     }
 
     override func viewDidLayoutSubviews() {
@@ -541,55 +455,10 @@ class NCMedia: UIViewController {
         searchMediaTask = nil
         timerSearchNewMedia?.invalidate()
         timerSearchNewMedia = nil
-        filesExists.removeAll()
-
-        NCNetworking.shared.fileExistsQueue.cancelAll()
-        networking.downloadThumbnailQueue.cancelAll()
 
         let tasks = await networking.getAllDataTask()
         for task in tasks.filter({ $0.taskDescription == global.taskDescriptionMediaSearch }) {
             task.cancel()
-        }
-    }
-
-    @objc func reloadDataSource(_ notification: NSNotification) {
-        Task {
-            await self.loadDataSource()
-        }
-    }
-
-    @objc func deleteFile(_ notification: NSNotification) {
-        guard let userInfo = notification.userInfo as NSDictionary?,
-              let error = userInfo["error"] as? NKError
-        else {
-            return
-        }
-
-        // This is only a fail safe "dead lock", I don't think the timeout will ever be called but at least nothing gets stuck, if after 5 sec. (which is a long time in this routine), the semaphore is still locked
-        //
-//        if self.semaphoreNotificationCenter.wait(timeout: .now() + 5) == .timedOut {
-//            self.semaphoreNotificationCenter.signal()
-//        }
-
-        if error.errorCode == self.global.errorResourceNotFound,
-           let ocIds = userInfo["ocId"] as? [String],
-           let ocId = ocIds.first {
-            Task {
-                await NCManageDatabase.shared.deleteMetadataAsync(ocId: ocId)
-                await self.loadDataSource()
-//                {
-//                    self.semaphoreNotificationCenter.signal()
-//                }
-            }
-        } else if error != .success {
-            Task {
-                await self.loadDataSource()
-            }
-//            self.loadDataSource {
-//                self.semaphoreNotificationCenter.signal()
-//            }
-        } else {
-//            semaphoreNotificationCenter.signal()
         }
     }
 
@@ -742,153 +611,3 @@ class NCMedia: UIViewController {
         }
     }
 }
-
-// MARK: -
-
-extension NCMedia: UIScrollViewDelegate {
-    func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        if !dataSource.metadatas.isEmpty {
-            isTop = scrollView.contentOffset.y <= -(insetsTop + view.safeAreaInsets.top - 25)
-            //            setTitleDate()
-            if lastContentOffsetY == 0 || lastContentOffsetY / 2 <= scrollView.contentOffset.y || lastContentOffsetY / 2 >= scrollView.contentOffset.y {
-                setTitleDate()
-                lastContentOffsetY = scrollView.contentOffset.y
-            }
-            setNeedsStatusBarAppearanceUpdate()
-        }
-    }
-
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        searchNewMedia()
-    }
-
-    func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
-        let y = view.safeAreaInsets.top
-        scrollView.contentOffset.y = -(insetsTop + y)
-    }
-}
-
-// MARK: -
-
-extension NCMedia: NCSelectDelegate {
-    func dismissSelect(serverUrl: String?, metadata: tableMetadata?, type: String, items: [Any], overwrite: Bool, copy: Bool, move: Bool, session: NCSession.Session) {
-        guard let serverUrl else { return }
-
-        Task {
-            let home = utilityFileSystem.getHomeServer(session: session)
-            let mediaPath = serverUrl.replacingOccurrences(of: home, with: "")
-
-            await database.setAccountMediaPathAsync(mediaPath, account: session.account)
-
-            imageCache.removeAll()
-            await loadDataSource()
-            searchNewMedia()
-        }
-    }
-}
-
-// MARK: - Media Command View
-
-class NCMediaCommandView: UIView {
-
-    @IBOutlet weak var moreView: UIVisualEffectView!
-    @IBOutlet weak var gridSwitchButton: UIButton!
-    @IBOutlet weak var separatorView: UIView!
-    @IBOutlet weak var buttonControlWidthConstraint: NSLayoutConstraint!
-    @IBOutlet weak var zoomInButton: UIButton!
-    @IBOutlet weak var zoomOutButton: UIButton!
-    @IBOutlet weak var moreButton: UIButton!
-    @IBOutlet weak var controlButtonView: UIVisualEffectView!
-    @IBOutlet weak var title: UILabel!
-    @IBOutlet weak var activityIndicator: UIActivityIndicatorView!
-
-    var mediaView: NCMedia?
-    private let gradient: CAGradientLayer = CAGradientLayer()
-
-    override func awakeFromNib() {
-        moreView.layer.cornerRadius = 20
-        moreView.layer.masksToBounds = true
-        controlButtonView.layer.cornerRadius = 20
-        controlButtonView.layer.masksToBounds = true
-        controlButtonView.effect = UIBlurEffect(style: .dark)
-        gradient.frame = bounds
-        gradient.startPoint = CGPoint(x: 0, y: 0.5)
-        gradient.endPoint = CGPoint(x: 0, y: 1)
-        gradient.colors = [UIColor.black.withAlphaComponent(UIAccessibility.isReduceTransparencyEnabled ? 0.8 : 0.4).cgColor, UIColor.clear.cgColor]
-        layer.insertSublayer(gradient, at: 0)
-        moreButton.setImage(UIImage(named: "more")!.image(color: .white, size: 25), for: .normal)
-        title.text = ""
-    }
-
-    func setupForGeneralPhotosSelection() {
-        gridSwitchButton.isHidden = true
-        moreView.isHidden = true
-        title.isHidden = true
-        controlButtonView.isHidden = true
-        gradient.isHidden = true
-    }
-
-    func toggleEmptyView(isEmpty: Bool) {
-        if isEmpty {
-            UIView.animate(withDuration: 0.3) {
-                self.moreView.effect = UIBlurEffect(style: .dark)
-                self.gradient.isHidden = true
-                self.controlButtonView.isHidden = true
-            }
-        } else {
-            UIView.animate(withDuration: 0.3) {
-                self.moreView.effect = UIBlurEffect(style: .dark)
-                self.gradient.isHidden = false
-                self.controlButtonView.isHidden = false
-            }
-        }
-    }
-
-    @IBAction func moreButtonPressed(_ sender: UIButton) {
-//        mediaView?.openMenuButtonMore(sender)
-    }
-
-    @IBAction func zoomInPressed(_ sender: UIButton) {
-//        mediaView?.zoomInGrid()
-    }
-
-    @IBAction func zoomOutPressed(_ sender: UIButton) {
-//        mediaView?.zoomOutGrid()
-    }
-
-    @IBAction func gridSwitchButtonPressed(_ sender: Any) {
-        self.collapseControlButtonView(false)
-    }
-
-    func collapseControlButtonView(_ collapse: Bool) {
-        if collapse {
-            self.buttonControlWidthConstraint.constant = 40
-            UIView.animate(withDuration: 0.25) {
-                self.zoomOutButton.isHidden = true
-                self.zoomInButton.isHidden = true
-                self.separatorView.isHidden = true
-                self.gridSwitchButton.isHidden = false
-                self.layoutIfNeeded()
-            }
-        } else {
-            self.buttonControlWidthConstraint.constant = 80
-            UIView.animate(withDuration: 0.25) {
-                self.zoomOutButton.isHidden = false
-                self.zoomInButton.isHidden = false
-                self.separatorView.isHidden = false
-                self.gridSwitchButton.isHidden = true
-                self.layoutIfNeeded()
-            }
-        }
-    }
-
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        return moreView.frame.contains(point) || controlButtonView.frame.contains(point)
-    }
-
-    override func layoutSublayers(of layer: CALayer) {
-        super.layoutSublayers(of: layer)
-        gradient.frame = bounds
-    }
-}
-

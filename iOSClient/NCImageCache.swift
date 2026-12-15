@@ -27,18 +27,8 @@ final class NCImageCache: @unchecked Sendable {
     private func imageCacheKey(ocId: String, etag: String, ext: String) -> String {
         "\(ocId)-\(etag)-\(ext)"
     }
-    public var countLimit: Int = 2000
-    lazy var cache: LRUCache<String, UIImage> = {
-        return LRUCache<String, UIImage>(countLimit: countLimit)
-    }()
 
-    public var isLoadingCache: Bool = false
-    public var controller: UITabBarController?
-
-    let showBothPredicateMediaString = "account == %@ AND serverUrl BEGINSWITH %@ AND (classFile == '\(NKTypeClassFile.image.rawValue)' OR classFile == '\(NKTypeClassFile.video.rawValue)') AND NOT (session CONTAINS[c] 'upload') AND NOT (livePhotoFile != '' AND classFile == '\(NKTypeClassFile.video.rawValue)')"
-
-    init() {
-
+    private init() {
         cache.countLimit = maximumCachedImages
         cache.totalCostLimit = maximumCachedBytes
 
@@ -50,11 +40,6 @@ final class NCImageCache: @unchecked Sendable {
             self?.removeAll()
         }
 
-        observerToken = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { _ in
-            self.cache.removeAll()
-            self.cache = LRUCache<String, UIImage>(countLimit: self.countLimit)
-        }
-
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification,
             object: nil,
@@ -62,62 +47,6 @@ final class NCImageCache: @unchecked Sendable {
         ) { [weak self] _ in
             self?.removeAll()
         }
-
-        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { _ in
-            self.cache.removeAllValues()
-//            self.cache.removeAll()
-            self.cache = LRUCache<String, UIImage>(countLimit: self.countLimit)
-        }
-
-        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { _ in
-#if !EXTENSION
-            Task {
-                guard let controller = self.controller as? NCMainTabBarController,
-                    !self.isLoadingCache else {
-                    return
-                }
-
-                var cost: Int = 0
-                let session = await NCSession.shared.getSession(account: controller.account)
-
-                if let tblAccount = await self.database.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", controller.account)),
-                   NCImageCache.shared.cache.count == 0 {
-
-                    // MEDIA
-                    let predicate = self.getMediaPredicate(session: session, mediaPath: tblAccount.mediaPath, showOnlyImages: false, showOnlyVideos: false)
-                    guard let metadatas = await self.database.getMetadatasAsync(predicate: predicate, sortedByKeyPath: "date", limit: self.countLimit) else {
-                        return
-                    }
-
-                    self.isLoadingCache = true
-                    self.database.filterAndNormalizeLivePhotos(from: metadatas) { metadatas in
-                        autoreleasepool {
-                            self.cache.removeAllValues()
-                            for metadata in metadatas {
-                                guard !isAppInBackground else {
-                                    self.cache.removeAllValues()
-                                    break
-                                }
-                                if let image = self.utility.getImage(ocId: metadata.ocId,
-                                                                     etag: metadata.etag,
-                                                                     ext: self.global.previewExt256,
-                                                                     userId: metadata.userId,
-                                                                     urlBase: metadata.urlBase) {
-                                    self.addImageCache(ocId: metadata.ocId, etag: metadata.etag, image: image, ext: self.global.previewExt256, cost: cost)
-                                    cost += 1
-                                }
-                            }
-                            self.isLoadingCache = false
-                        }
-                    }
-                }
-            }
-#endif
-        }
-    }
-
-    deinit {
-        NotificationCenter.default.removeObserver(self, name: LRUCacheMemoryWarningNotification, object: nil)
     }
 
     private func cacheKey(ocId: String, etag: String, ext: String) -> NSString {
@@ -126,46 +55,6 @@ final class NCImageCache: @unchecked Sendable {
 
     func addImageCache(ocId: String, etag: String, image: UIImage, ext: String) {
         cache.setObject(image, forKey: cacheKey(ocId: ocId, etag: etag, ext: ext), cost: memoryCost(of: image))
-    }
-
-    func getMediaMetadatas(account: String, predicate: NSPredicate? = nil) -> ThreadSafeArray<tableMetadata>? {
-        guard let tableAccount = NCManageDatabase.shared.getTableAccount(predicate: NSPredicate(format: "account == %@", account)) else { return nil }
-        let startServerUrl = NCUtilityFileSystem().getHomeServer(urlBase: tableAccount.urlBase, userId: tableAccount.userId) + tableAccount.mediaPath
-        let predicateBoth = NSPredicate(format: showBothPredicateMediaString, account, startServerUrl)
-        return NCManageDatabase.shared.getMediaMetadatas(predicate: predicate ?? predicateBoth, sorted: "date")
-    }
-    
-    func calculateMaxImages(percentage: Double, imageSizeKB: Double) -> Int {
-        let totalRamBytes = Double(ProcessInfo.processInfo.physicalMemory)
-        let cacheSizeBytes = totalRamBytes * (percentage / 100.0)
-        let imageSizeBytes = imageSizeKB * 1024
-        let maxImages = Int(cacheSizeBytes / imageSizeBytes)
-
-        return maxImages
-    }
-    
-    func getMediaMetadatas(account: String, predicate: NSPredicate? = nil) -> ThreadSafeArray<tableMetadata>? {
-        guard let tableAccount = NCManageDatabase.shared.getTableAccount(predicate: NSPredicate(format: "account == %@", account)) else { return nil }
-        let startServerUrl = NCUtilityFileSystem().getHomeServer(urlBase: tableAccount.urlBase, userId: tableAccount.userId) + tableAccount.mediaPath
-        let predicateBoth = NSPredicate(format: showBothPredicateMediaString, account, startServerUrl)
-        return NCManageDatabase.shared.getMediaMetadatas(predicate: predicate ?? predicateBoth, sorted: "date")
-    }
-    
-    func allowExtensions(ext: String) -> Bool {
-        return allowExtensions.contains(ext)
-    }
-
-    func addImageCache(ocId: String, etag: String, data: Data, ext: String, cost: Int) {
-        guard allowExtensions.contains(ext),
-              let image = UIImage(data: data) else { return }
-
-        cache.setValue(image, forKey: ocId + etag + ext, cost: cost)
-    }
-
-    func addImageCache(ocId: String, etag: String, image: UIImage, ext: String, cost: Int) {
-        guard allowExtensions.contains(ext) else { return }
-
-        cache.setValue(image, forKey: ocId + etag + ext, cost: cost)
     }
 
     func addImageCache(image: UIImage, key: String) {
@@ -238,7 +127,7 @@ final class NCImageCache: @unchecked Sendable {
     // MARK: -
 
     func getImageFile(colors: [UIColor] = [NCBrandColor.shared.iconImageColor2]) -> UIImage {
-        return UIImage(named: "file")!.image(color: colors.first!, size: 24)
+        return utility.loadImage(named: "file", colors: colors, size: 24)
     }
 
     func getImageShared(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
@@ -249,14 +138,14 @@ final class NCImageCache: @unchecked Sendable {
         return utility.loadImage(named: "share", colors: colors, size: 24)
     }
 
-    func getImageShareByLink(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
+    func getImageShareByLink(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
         return utility.loadImage(named: "share", colors: colors, size: 24)
     }
 
     func getImageSharedWithMe(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
         return utility.loadImage(named: "cloudUpload", colors: [NCBrandColor.shared.nmcIconSharedWithMe], size: 24)
     }
-    
+
     func getImageFavorite(colors: [UIColor] = [NCBrandColor.shared.yellowFavorite]) -> UIImage {
         return utility.loadImage(named: "star.fill", colors: colors, size: 24)
     }
@@ -294,38 +183,38 @@ final class NCImageCache: @unchecked Sendable {
     }
 
     func getImageButtonStop(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
-        return utility.loadImage(named: "stop.circle", colors: colors, size: 24)
+        return utility.loadImage(named: "stop.circle", colors: colors)
     }
 
     func getImageButtonMoreLock(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
-        return utility.loadImage(named: "lock.fill", colors: colors, size: 24)
+        return utility.loadImage(named: "lock.fill", colors: colors)
     }
 
-    func getFolder(account: String) -> UIImage {
+    func getFolder() -> UIImage {
         return UIImage(named: "folder")!
     }
 
-    func getFolderEncrypted(account: String) -> UIImage {
+    func getFolderEncrypted() -> UIImage {
         return UIImage(named: "folderEncrypted")!
     }
 
-    func getFolderSharedWithMe(account: String) -> UIImage {
+    func getFolderSharedWithMe() -> UIImage {
         return UIImage(named: "folder_shared_with_me")!
     }
 
-    func getFolderPublic(account: String) -> UIImage {
+    func getFolderPublic() -> UIImage {
         return UIImage(named: "folder_public")!
     }
 
-    func getFolderGroup(account: String) -> UIImage {
+    func getFolderGroup() -> UIImage {
         return UIImage(named: "folder_group")!
     }
 
-    func getFolderExternal(account: String) -> UIImage {
+    func getFolderExternal() -> UIImage {
         return UIImage(named: "folder_external")!
     }
 
-    func getFolderAutomaticUpload(account: String) -> UIImage {
+    func getFolderAutomaticUpload() -> UIImage {
         return UIImage(named: "folderAutomaticUpload")!
     }
 }

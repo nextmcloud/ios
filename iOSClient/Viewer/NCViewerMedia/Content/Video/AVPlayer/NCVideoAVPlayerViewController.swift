@@ -1060,3 +1060,4 @@ extension NCVideoAVPlayerViewController: UIGestureRecognizerDelegate {
         return abs(velocity.y) > abs(velocity.x) * 1.10
     }
 }
+
