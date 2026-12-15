@@ -28,6 +28,7 @@ class NCOffline: NCCollectionViewCommon {
         super.viewWillAppear(animated)
 
         Task {
+//            await self.reloadDataSource()
             await getServerData()
         }
         AnalyticsHelper.shared.trackEvent(eventName: .SCREEN_EVENT__OFFLINE_FILES)
@@ -64,7 +65,7 @@ class NCOffline: NCCollectionViewCommon {
                                                      account: session.account)
         await super.reloadDataSource()
 
-        cachingAsync(metadatas: metadatas)
+//        cachingAsync(metadatas: metadatas)
     }
 
     override func getServerData(forced: Bool = false) async {

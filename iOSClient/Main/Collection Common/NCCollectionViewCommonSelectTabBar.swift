@@ -28,11 +28,11 @@ class NCCollectionViewCommonSelectTabBar: ObservableObject {
     @Published var isAnyDirectory = false
     @Published var isAllDirectory = false
     @Published var isAnyLocked = false
-    @Published var isAnyEncrypted = false
     @Published var canUnlock = true
     @Published var enableLock = false
     @Published var isSelectedEmpty = true
     @Published var metadatas: [tableMetadata] = []
+    @Published var isAnyEncrypted = false
 
     var isFilesLockCapabilityEnabled: Bool {
         let capabilities = NCNetworking.shared.capabilities[controller?.account ?? ""] ?? NKCapabilities.Capabilities()
@@ -48,6 +48,9 @@ class NCCollectionViewCommonSelectTabBar: ObservableObject {
         guard let hostingController else {
             return
         }
+
+        let bottomAreaInsets: CGFloat = controller.tabBar.safeAreaInsets.bottom == 0 ? 34 : 0
+        let height = controller.tabBar.frame.height + bottomAreaInsets
 
         self.controller = controller
         self.delegate = delegate
@@ -95,22 +98,21 @@ class NCCollectionViewCommonSelectTabBar: ObservableObject {
         }
 
         hostingController.view.isHidden = true
-        
+
         NotificationCenter.default.post(name: Notification.Name("NCSelectionModeDidEnd"), object: nil)
 
         controller.show()
     }
 
     func update(fileSelect: [String], metadatas: [tableMetadata]? = nil, userId: String? = nil) {
-        
         if let metadatas {
             isAnyOffline = false
             canSetAsOffline = true
             isAnyDirectory = false
             isAllDirectory = true
             isAnyLocked = false
-            isAnyEncrypted = false
             canUnlock = true
+            isAnyEncrypted = false
             self.metadatas = metadatas
 
             for metadata in metadatas {
@@ -211,18 +213,6 @@ struct NCCollectionViewCommonSelectTabBarView: View {
                             tabBarSelect.delegate?.lock(isAnyLocked: tabBarSelect.isAnyLocked)
                         }, label: {
                             Label(NSLocalizedString(tabBarSelect.isAnyLocked ? "_unlock_" : "_lock_", comment: ""), systemImage: tabBarSelect.isAnyLocked ? "lock.open" : "lock")
-                    // NMC-5295 - iOS v10.2.2.3 - File Browser: Remove "file lock" feature from menu
-                    // lock menu entry is not available. not supported by magentacloud
-//                    Button(action: {
-//                        tabBarSelect.delegate?.lock(isAnyLocked: tabBarSelect.isAnyLocked)
-//                    }, label: {
-//                        Label(NSLocalizedString(tabBarSelect.isAnyLocked ? "_unlock_" : "_lock_", comment: ""), systemImage: tabBarSelect.isAnyLocked ? "lock.open" : "lock")
-//
-//                        if !tabBarSelect.enableLock {
-//                            Text(NSLocalizedString("_lock_no_permissions_selected_", comment: ""))
-//                        }
-//                    })
-//                    .disabled(!tabBarSelect.enableLock || tabBarSelect.isSelectedEmpty)
 
                             if !tabBarSelect.enableLock {
                                 Text(NSLocalizedString("_lock_no_permissions_selected_", comment: ""))
