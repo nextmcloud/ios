@@ -60,6 +60,47 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
         controllerProvider: { [weak self] in self?.contextMenuController }
     )
 
+        // Try from our navigation controller’s tabBarController
+        if let tab = self.tabBarController as? NCMainTabBarController { return tab }
+
+        // Walk up the presenting hierarchy
+        var parentVC = self.presentingViewController
+        while let parent = parentVC {
+            if let tab = parent as? NCMainTabBarController { return tab }
+            parentVC = parent.presentingViewController
+        }
+
+        // Or from the window’s root
+        if let root = view.window?.rootViewController as? NCMainTabBarController {
+            return root
+        }
+
+        return nil
+    }
+
+    private lazy var moreNavigationItem = UIBarButtonItem(
+        image: NCImageCache.shared.getImageButtonMore(),
+        primaryAction: nil,
+        menu: UIMenu(title: "", children: [
+            UIDeferredMenuElement.uncached { [self] completion in
+                let metadata = self.model.selectedMetadata
+                guard let controller = self.resolvedContextMenuController(self.contextMenuController) else {
+                    completion([])
+                    return
+                }
+                if let menu = NCContextMenuViewer(
+                    metadata: metadata!,
+                    controller: controller,
+                    viewController: self,
+                    webView: false,
+                    sender: self
+                ).viewMenu() {
+                    completion(menu.children)
+                }
+            }
+        ])
+    )
+    
     private lazy var mediaDetailNavigationItem = UIBarButtonItem(
         image: NCUtility().loadImage(named: "info.circle", colors: [NCBrandColor.shared.iconImageColor]),
         style: .plain,

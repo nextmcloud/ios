@@ -28,7 +28,7 @@ class NCMediaCell: UICollectionViewCell {
     }()
     private var isShowingSelection = false
 
-    var ocId: String = ""
+    var identifier: String = ""
     var date: Date?
 
     override init(frame: CGRect) {
@@ -83,7 +83,6 @@ class NCMediaCell: UICollectionViewCell {
         imageSelect.image = NCImageCache.shared.getImageCheckedYes()
         imageSelect.isHidden = true
         isShowingSelection = false
-    }
     }
 
     func selected(_ status: Bool, color: UIColor) {
