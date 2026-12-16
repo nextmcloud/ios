@@ -85,7 +85,6 @@ class NCShareEmailFieldCell: UITableViewCell {
             btnContact.setImage(image, for: .normal)
         }
         btnContact.tintColor = NCBrandColor.shared.label
-
     }
 
     private func configureLabels() {
@@ -106,8 +105,7 @@ class NCShareEmailFieldCell: UITableViewCell {
         
         guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId) else { return }
 
-        let isCurrentUser = NCShareCommon.isCurrentUserIsFileOwner(fileOwnerId: metadata.ownerId)
-        let canReshare = (metadata.sharePermissionsCollaborationServices & NCPermissions().permissionShareShare) != 0
+        let canReshare = (metadata.sharePermissionsCollaborationServices & NKShare.Permission.share.rawValue) != 0
 
         let accountUserId = NCManageDatabase.shared.getTableAccount(account: metadata.account)?.userId
         guard !metadata.ownerId.isEmpty, let accountUserId, metadata.ownerId != accountUserId else {
@@ -164,7 +162,6 @@ class NCShareEmailFieldCell: UITableViewCell {
             }
         }
     }
-
 
     @objc func cancelDatePicker() {
         self.searchField.endEditing(true)

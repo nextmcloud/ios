@@ -35,7 +35,7 @@ class NCSharePaging: UIViewController {
 
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillShow(notification:)), name: UIResponder.keyboardWillShowNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide(notification:)), name: UIResponder.keyboardWillHideNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(applicationDidEnterBackground(notification:)), name: NSNotification.Name(rawValue: NCGlobal.shared.notificationCenterApplicationDidEnterBackground), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(applicationDidEnterBackground(notification:)), name: UIApplication.didEnterBackgroundNotification, object: nil)
 
         // *** MUST BE THE FIRST ONE ***
         pagingViewController.metadata = metadata
@@ -43,8 +43,8 @@ class NCSharePaging: UIViewController {
         pagingViewController.menuBackgroundColor = .systemBackground
         pagingViewController.selectedBackgroundColor = .systemBackground
         pagingViewController.indicatorColor = NCBrandColor.shared.brand
-        pagingViewController.textColor = .label
-        pagingViewController.selectedTextColor = .label
+        pagingViewController.textColor = NCBrandColor.shared.textColor
+        pagingViewController.selectedTextColor = NCBrandColor.shared.brand
 
         // Pagination
         addChild(pagingViewController)
@@ -119,17 +119,12 @@ class NCSharePaging: UIViewController {
     deinit {
         NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardDidShowNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
-
-        coordinator.animate(alongsideTransition: nil) { _ in
-            self.pagingViewController.menuItemSize = .fixed(
-                width: self.view.bounds.width / CGFloat(self.pages.count),
-                height: 40)
-            self.currentVC?.textField?.resignFirstResponder()
-        }
+        self.currentVC?.textField?.resignFirstResponder()
     }
 
     // MARK: - NotificationCenter & Keyboard & TextField
@@ -310,15 +305,12 @@ class NCShareHeaderView: UIView {
     @IBOutlet weak var sharedByImageView: UIImageView!
     @IBOutlet weak var constraintTopSharingLabel: NSLayoutConstraint!
     let utility = NCUtility()
-
-
     var ocId = ""
 
     override func awakeFromNib() {
         super.awakeFromNib()
         let longGesture = UILongPressGestureRecognizer(target: self, action: #selector(longTap(_:)))
         path.addGestureRecognizer(longGesture)
-        setupUI()
     }
 
     func setupUI() {
@@ -352,16 +344,15 @@ class NCShareHeaderView: UIView {
             resharingAllowedLabel.text = canReshare ? resharingAllowedMessage : resharingNotAllowedMessage
         }
     }
-    
     @IBAction func touchUpInsideFavorite(_ sender: UIButton) {
         guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId) else { return }
         Task {
             let error = await NCNetworking.shared.setStatusWaitFavorite(metadata)
             if error == .success {
-                guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(metadata.ocId) else { return }
-                await MainActor.run {
-                    self.favorite.setImage(self.utility.loadImage(named: metadata.favorite ? "star.fill" : "star.fill", colors: [metadata.favorite ? NCBrandColor.shared.yellowFavorite : NCBrandColor.shared.textInfo], size: 24), for: .normal)
-                }
+                if let metadata = NCManageDatabase.shared.getMetadataFromOcId(metadata.ocId) {
+                    await MainActor.run {
+                        self.favorite.setImage(NCUtility().loadImage(named: metadata.favorite ? "star" : "star.fill", colors: [NCBrandColor.shared.yellowFavorite], size: 20), for: .normal)
+                    }
                 }
             } else {
                 await MainActor.run {
