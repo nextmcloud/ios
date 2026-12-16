@@ -42,6 +42,7 @@ class InitialPrivacySettingsViewController: UIViewController {
         acceptButton.layer.borderColor = NCBrandColor.shared.brand.cgColor
         acceptButton.setTitle(NSLocalizedString("_accept_button_title_", comment: ""), for: .normal)
         privacySettingsHelpText.centerText()
+        privacySettingsHelpText.font = UIFont(name: privacySettingsHelpText.font!.fontName, size: 16)
 //        privacySettingsHelpText.font = UIFont(name: privacySettingsHelpText.font!.fontName, size: 16)
         privacySettingsHelpText.font = UIFont(name: UIFont.preferredFont(forTextStyle: .body).fontName, size: 16)
         privacySettingsHelpText.adjustsFontForContentSizeCategory = true
@@ -148,6 +149,7 @@ public extension UITextView {
             attributedOriginalText.addAttribute(NSAttributedString.Key.link, value: linkTextAndType.value, range: linkRange)
             attributedOriginalText.addAttribute(NSAttributedString.Key.paragraphStyle, value: style, range: fullRange)
             attributedOriginalText.addAttribute(NSAttributedString.Key.foregroundColor, value: NCBrandColor.shared.brand, range: linkRange)
+            attributedOriginalText.addAttribute(NSAttributedString.Key.font, value: UIFont.systemFont(ofSize: 10), range: fullRange)
             attributedOriginalText.addAttribute(NSAttributedString.Key.font, value: baseFont, range: fullRange)
         }
         
@@ -171,4 +173,5 @@ enum LinkType: String {
     case privacyPolicy
     case settings
 }
+
 
