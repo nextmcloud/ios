@@ -40,14 +40,6 @@ final class NCGlobal: Sendable {
     let twoFactorNotificatioName                    = "twofactor_nextcloud_notification"
     let termsOfServiceName                          = "terms_of_service"
 
-    // OFFICE
-    //
-    let editorText: String                          = "text"
-    let editorEuroOffice: String                    = "eurooffice"
-    let editorCollabora: String                     = "richdocuments"
-    let editorOnlyOffice: String                    = "onlyoffice"
-    let editorWhiteboard: String                    = "whiteboard"
-
     // Nextcloud version
     //
     let nextcloudVersion18: Int                     = 18
@@ -60,8 +52,9 @@ final class NCGlobal: Sendable {
     let nextcloudVersion28: Int                     = 28
     let nextcloudVersion30: Int                     = 30
     let nextcloudVersion31: Int                     = 31
+    let nextcloudVersion32: Int                     = 32
+    let nextcloudVersion33: Int                     = 33
     let nextcloudVersionFuture: Int                 = 99999
-
 
     // Nextcloud unsupported
     //
@@ -76,7 +69,7 @@ final class NCGlobal: Sendable {
     // Varie size GUI
     //
     @objc let heightCellSettings: CGFloat = 50
-    
+
     // Avatar
     //
     // Shared download resolution for a 128-point avatar at 3x scale, also used without a UI context.
@@ -146,6 +139,10 @@ final class NCGlobal: Sendable {
     // E2EE
     //
     let e2eePassphraseTest                          = "more over television factory tendency independence international intellectual impress interest sentence pony"
+    let e2eeVersions                                = ["1.1", "1.2", "2.0"]
+    let e2eeVersionV11                              = "1.1"
+    let e2eeVersionV12                              = "1.2"
+    let e2eeVersionV20                              = "2.0"
     let e2eeCompatibleVersions                      = ["1.1", "1.2", "2.0", "2.1"]
 
     func isE2eeVersion2(_ version: String) -> Bool {
@@ -202,24 +199,28 @@ final class NCGlobal: Sendable {
     let heightFooter: CGFloat                       = 1
     let heightFooterButton: CGFloat                 = 30
     let endHeightFooter: CGFloat                    = 85
-    
+
+    // OFFICE
+    //
+    let editorText: String                          = "text"
+    let editorEuroOffice: String                    = "eurooffice"
+    let editorCollabora: String                     = "richdocuments"
+    let editorOnlyOffice: String                    = "onlyoffice"
+    let editorWhiteboard: String                    = "whiteboard"
+    let editorQuickLook                             = "quicklook"
+
     // Text -  OnlyOffice - Collabora - QuickLook
     //
-//    let editorText                                  = "text"
-    let editorOnlyoffice                            = "onlyoffice"
-//    let editorCollabora                             = "collabora"
-    let editorQuickLook                             = "quicklook"
-    
     let onlyofficeDocx                              = "onlyoffice_docx"
     let onlyofficeXlsx                              = "onlyoffice_xlsx"
     let onlyofficePptx                              = "onlyoffice_pptx"
-    
+
     // Template
     //
     let templateDocument                            = "document"
     let templateSpreadsheet                         = "spreadsheet"
     let templatePresentation                        = "presentation"
-    
+
     // Rich Workspace
     //
     let fileNameRichWorkspace                       = "Readme.md"
@@ -242,6 +243,7 @@ final class NCGlobal: Sendable {
     let errorPreconditionFailed: Int            = 412
     let errorExpectationFailed: Int             = 417
     let errorWebDAVLocked: Int                  = 423
+
     let errorInternalServerError: Int           = 500
     let errorMaintenance: Int                   = 503
     let errorQuota: Int                         = 507
@@ -265,7 +267,6 @@ final class NCGlobal: Sendable {
     let errorNCSessionNotFound: Int             = -99988
     let errorNotPermission: Int                 = -99987
     let errorTaskCancelled: Int                 = -99986
-
 
     // E2EE
     let errorE2EENotEnabled: Int                = -98000
@@ -292,9 +293,10 @@ final class NCGlobal: Sendable {
     let errorE2EEReadOnly: Int                  = -98021
     let errorE2EEServerKeyChanged: Int          = -98022
 
-
     // Selector
     //
+    let selectorReadFile                        = "readFile"
+    let selectorListingFavorite                 = "listingFavorite"
     let selectorLoadFileView                    = "loadFileView"
     let selectorLoadFileQuickLook               = "loadFileQuickLook"
     let selectorOpenIn                          = "openIn"
@@ -304,6 +306,7 @@ final class NCGlobal: Sendable {
     let selectorUploadAutoUpload                = "uploadAutoUpload"
     let selectorUploadFile                      = "uploadFile"
     let selectorUploadFileShareExtension        = "uploadFileShareExtension"
+    let selectorUploadFileNODelete              = "UploadFileNODelete"
 
     let selectorSaveAlbum                       = "saveAlbum"
     let selectorSaveAsScan                      = "saveAsScan"
@@ -311,7 +314,8 @@ final class NCGlobal: Sendable {
     let selectorSynchronizationOffline          = "synchronizationOffline"
     let selectorPrint                           = "print"
     let selectorDeleteFile                      = "deleteFile"
-    
+
+
     // Metadata : Status
     //
     //   0 normal
@@ -335,8 +339,10 @@ final class NCGlobal: Sendable {
     let metadataStatusWaitFavorite: Int         = 13
     let metadataStatusWaitCopy: Int             = 14
     let metadataStatusWaitMove: Int             = 15
-    
+
     let metadataStatusUploadingAllMode          = [1,2,3]
+    let metadataStatusDownloadingAllMode        = [-1, -2, -3]
+    let metadataStatusForScreenAwake            = [-1, -2, 1, 2]
     let metadataStatusInTransfer                = [-1, -2, 1, 2]
     let metadataStatusFileDown                  = [-1, -2, -3]
     let metadataStatusHideInView                = [1, 2, 3, 11]
@@ -344,23 +350,21 @@ final class NCGlobal: Sendable {
     let metadataStatusWaitWebDav                = [10, 11, 12, 13, 14, 15]
 
     let metadatasStatusInWaiting                = [-1, 1, 10, 11, 12, 13, 14, 15]
+    let metadatasStatusInProgress               = [-2, 2]
+
     let metadatasStatusInError                  = [-3, 3]
     let metadatasStatusInWaitingDownloadUpload  = [-1, 1]
     let metadatasStatusDownloadingUploading     = [-2, 2]
 
-    
     let metadataStatusObserveNetworkingProcess  = [-1, 1, 10, 11, 12, 13, 14, 15]
     let metadataStatusObserveTrasfers           = [-2, 2, 10, 11, 12, 13, 14, 15]
 
-    let metadatasStatusInProgress               = [-2, 2]
-
-    let metadataStatusDownloadingAllMode        = [-1, -2, -3]
-    let metadataStatusForScreenAwake            = [-1, -2, 1, 2]
+    let metadataStatusTransfers                 = [-2, -3, 2, 3, 10, 11, 12, 13, 14, 15]
 
     //  Hidden files included in the read
     //
     let includeHiddenFiles: [String] = [".LivePhoto"]
-        
+
     // Auto upload subfolder granularity
     //
     let subfolderGranularityDaily               = 2
@@ -380,7 +384,8 @@ final class NCGlobal: Sendable {
     let notificationCenterCheckUserDelaultErrorDone             = "checkUserDelaultErrorDone"       // userInfo: account, controller
     let notificationCenterServerDidUpdate                       = "serverDidUpdate"                 // userInfo: account
     let notificationCenterNetworkReachability                   = "networkReachability"
-    let notificationCenterDidCreateShareLink                    = "didCreateShareLink"
+    let notificationCenterCreateMediaCacheEnded                 = "createMediaCacheEnded"
+    let notificationCenterUpdateNotification                    = "updateNotification"
 
     let notificationCenterDeleteFile                            = "deleteFile"                      // userInfo: [ocId], error
     let notificationCenterCopyMoveFile                          = "copyMoveFile"                    // userInfo: [ocId] serverUrl, account, dragdrop, type (copy, move)
@@ -390,6 +395,25 @@ final class NCGlobal: Sendable {
     let notificationCenterFavoriteFile                          = "favoriteFile"                    // userInfo: ocId, serverUrl
     let notificationCenterFileExists                            = "fileExists"                      // userInfo: ocId, fileExists
     let notificationCenterReloadDataSource                      = "reloadDataSource"                // userInfo: serverUrl?, clearDataSource
+
+    let notificationCenterGetServerData                         = "getServerData"                   // userInfo: serverUrl?
+
+    let notificationCenterChangeStatusFolderE2EE                = "changeStatusFolderE2EE"          // userInfo: serverUrl
+
+    let notificationCenterDownloadStartFile                     = "downloadStartFile"               // userInfo: ocId, ocIdTransfer, session, serverUrl, account
+    let notificationCenterDownloadedFile                        = "downloadedFile"                  // userInfo: ocId, ocIdTransfer, session, session, serverUrl, account, selector, error
+    let notificationCenterDownloadCancelFile                    = "downloadCancelFile"              // userInfo: ocId, ocIdTransfer, session, serverUrl, account
+
+    let notificationCenterUploadStartFile                       = "uploadStartFile"                 // userInfo: ocId, ocIdTransfer, session, serverUrl, account, fileName, sessionSelector
+    let notificationCenterUploadedFile                          = "uploadedFile"                    // userInfo: ocId, ocIdTransfer, session, serverUrl, account, fileName, ocIdTransfer, error
+    let notificationCenterUploadedLivePhoto                     = "uploadedLivePhoto"               // userInfo: ocId, ocIdTransfer, session, serverUrl, account, fileName, ocIdTransfer, error
+    let notificationCenterUploadCancelFile                      = "uploadCancelFile"                // userInfo: ocId, ocIdTransfer, session, serverUrl, account
+
+    let notificationCenterProgressTask                          = "progressTask"                    // userInfo: account, ocId, ocIdTransfer, session, serverUrl, status, chunk, e2eEncrypted, progress, totalBytes, totalBytesExpected
+
+    let notificationCenterUpdateBadgeNumber                     = "updateBadgeNumber"               // userInfo: counterDownload, counterUpload
+
+    let notificationCenterCreateFolder                          = "createFolder"                    // userInfo: ocId, serverUrl, account, withPush, sceneIdentifier
 
     let notificationCenterMenuSearchTextPDF                     = "menuSearchTextPDF"
     let notificationCenterMenuGotToPageInPDF                    = "menuGotToPageInPDF"
@@ -405,9 +429,11 @@ final class NCGlobal: Sendable {
     let notificationCenterPlayerIsPlaying                       = "playerIsPlaying"
     let notificationCenterPlayerStoppedPlaying                  = "playerStoppedPlaying"
 
+    let notificationCenterFavoriteStatusChanged                  = "favoriteStatusChanged"
+
+    let notificationCenterUserInteractionMonitor                = "serInteractionMonitor"
     let notificationCenterNetworkingProcess                     = "networkingProcess"
     let notificationCenterTransferCountChanged                  = "transferCountChanged"
-    let notificationCenterFavoriteStatusChanged                  = "favoriteStatusChanged"
 
     // Networking Status
     let networkingStatusCreateFolder                            = "statusCreateFolder"
@@ -433,6 +459,7 @@ final class NCGlobal: Sendable {
     let tipScanAddImage                                         = "tipScanAddImage"
     let tipMediaDetailView                                      = "tipMediaDetailView"
     let tipAutoUploadButton                                     = "tipAutoUploadButton"
+    let tipAutoUpload                                           = "tipAutoUpload"
 
     // ACTION
     //
@@ -511,11 +538,11 @@ final class NCGlobal: Sendable {
     let taskDescriptionMediaSearch          = "mediaSearch"
     let taskDescriptionMediaMapSearch       = "mediaMapSearch"
     let taskDescriptionDeleteFileOrFolder   = "deleteFileOrFolder"
-    
+
     // MoEngage App Version
     //
     let moEngageAppVersion                  = 854
-    
+
     // Filename Mask and Type
     //
     let keyFileNameMask                             = "fileNameMask"
@@ -524,9 +551,11 @@ final class NCGlobal: Sendable {
     let keyFileNameAutoUploadType                   = "fileNameAutoUploadType"
     let keyFileNameOriginal                         = "fileNameOriginal"
     let keyFileNameOriginalAutoUpload               = "fileNameOriginalAutoUpload"
-    
+
+
     // LOG TAG
     //
+
     let logTagTask                          = "BGT"
     let logTagLocation                      = "LOCATION"
     let logTagBgSync                        = "BGSYNC"
@@ -546,12 +575,13 @@ final class NCGlobal: Sendable {
     let logTagMetadataTransfers             = "METADATA TRANSFERS"
     let logSpeedUpSyncMetadata              = "SYNC METADATA"
     let logNetworkingTasks                  = "NETWORKING TASKS"
+    let logTagNetworkingTasks               = "NETWORKING TASKS"
 
     // USER DEFAULTS
     //
     let udMigrationMultiDomains             = "migrationMultiDomains"
     let udLastVersion                       = "lastVersion"
-    
+
     // Album
     //
     let keyFileNameMask                             = "fileNameMask"
@@ -561,6 +591,7 @@ final class NCGlobal: Sendable {
     let keyFileNameOriginal                         = "fileNameOriginal"
     let keyFileNameOriginalAutoUpload               = "fileNameOriginalAutoUpload"
     let selectedTabIndexAlbum: Int                             = 3
+
 }
 
 /**
