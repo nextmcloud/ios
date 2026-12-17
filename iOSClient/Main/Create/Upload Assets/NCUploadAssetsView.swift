@@ -140,6 +140,8 @@ struct NCUploadAssetsView: View {
                     }
 
                     Section {
+                        // Auto upload requires creating folders and subfolders which are difficult to manage offline
+                        //
                         if NCNetworking.shared.isOnline {
                             Toggle(isOn: $model.useAutoUploadFolder, label: {
                                 Text(NSLocalizedString("_use_folder_auto_upload_", comment: ""))
@@ -177,7 +179,7 @@ struct NCUploadAssetsView: View {
                                             .frame(maxWidth: .infinity, alignment: .trailing)
                                     }
                                 } icon: {
-                                    Image(uiImage: NCImageCache.shared.getFolder(account: model.session.account))
+                                    Image(uiImage: NCImageCache.shared.getFolder())
                                         .resizable()
                                         .scaledToFit()
                                 }
