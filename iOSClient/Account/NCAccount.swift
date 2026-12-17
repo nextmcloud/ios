@@ -64,6 +64,9 @@ class NCAccount: NSObject {
         await changeAccount(account, userProfile: userProfile, controller: controller)
         nkLog(debug: "NCAccount changed user profile to \(userProfile.userId).")
 
+        // Register the new user in analytics (MoEngage unique ID = userId)
+        AnalyticsHelper.shared.trackUserData()
+
         NCPreferences().setClientCertificate(account: account, p12Data: NCNetworking.shared.p12Data, p12Password: NCNetworking.shared.p12Password)
 
         if let controller {
@@ -103,10 +106,6 @@ class NCAccount: NSObject {
                 // set theming color
                 NCBrandColor.shared.settingThemingColor(account: account, capabilities: capabilities)
             }
-//            // Start the auto upload
-//            let num = await NCAutoUpload.shared.initAutoUpload(tblAccount: tblAccount)
-//            nkLog(start: "Auto upload with \(num) photo")
-            
             // Networking Process
             await NCNetworkingProcess.shared.setCurrentAccount(account)
 
@@ -135,6 +134,11 @@ class NCAccount: NSObject {
     func deleteAccount(_ account: String, wipe: Bool = true) async {
         UIApplication.shared.allSceneSessionDestructionExceptFirst()
         let tblAccount = await database.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account))
+
+        // Reset the analytics user only when the active account is removed
+        if tblAccount?.active == true {
+            AnalyticsHelper.shared.trackLogout()
+        }
 
         // Unsubscribing Push Notification & Domain
         if let tblAccount {
@@ -223,18 +227,6 @@ class NCAccount: NSObject {
         guard let session = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: account),
               session.password == token else {
             return
-        }
-
-        let windowScene = SceneManager.shared.getWindowScene(controller: controller)
-        await showErrorBanner(windowScene: windowScene, text: String(format: NSLocalizedString("_account_unauthorized_", comment: ""), account), errorCode: NCGlobal.shared.errorUnauthorized401)
-
-        let resultsWipe = await NextcloudKit.shared.getRemoteWipeStatusAsync(serverUrl: tblAccount.urlBase, token: token, account: account) { task in
-            Task {
-                let identifier = await NCNetworking.shared.networkingTasks.createIdentifier(account: account,
-                                                                                            path: tblAccount.urlBase,
-                                                                                            name: "getRemoteWipeStatus")
-                await NCNetworking.shared.networkingTasks.track(identifier: identifier, task: task)
-            }
         }
 
         // A stored 401 may belong to an inconsistent or outdated request. Verify with the server.
