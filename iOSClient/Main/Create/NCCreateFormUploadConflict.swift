@@ -138,7 +138,6 @@ class NCCreateFormUploadConflict: UIViewController {
                 self.metadatasConflictNewFiles.append(metadata.ocId)
                 self.metadatasConflictAlreadyExistingFiles.append(metadata.ocId)
             }
-
             self.buttonContinueTouch(action)
         }))
 
@@ -306,7 +305,7 @@ extension NCCreateFormUploadConflict: UITableViewDataSource {
             cell.switchAlreadyExistingFile.onTintColor = NCBrandColor.shared.getElement(account: metadataNewFile.account)
             cell.ocId = metadataNewFile.ocId
             cell.delegate = self
-            cell.labelFileName.setFilename(metadataNewFile.fileNameView, isDirectory: metadataNewFile.directory)
+            cell.setBidiSafeFilename(metadataNewFile.fileNameView, isDirectory: metadataNewFile.directory, titleLabel: cell.labelFileName, extensionLabel: cell.labelExtensionFileName)
             cell.labelDetailAlreadyExistingFile.text = ""
             cell.labelDetailNewFile.text = ""
 
@@ -460,7 +459,6 @@ extension NCCreateFormUploadConflict: UITableViewDataSource {
                     cell.labelDetailNewFile.text = utility.getRelativeDateTitle(metadataNewFile.date as Date) + "\n" + utilityFileSystem.transformedSize(fileSize)
 
                 } catch { print("Error: \(error)") }
-
             }
 
             if metadatasConflictNewFiles.contains(metadataNewFile.ocId) {
