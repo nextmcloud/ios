@@ -9,7 +9,7 @@ import NextcloudKit
 /// See ``NCViewerImage``, ``NCViewerMedia``, ``NCViewerPDF`` for usage details.
 @MainActor
 class NCContextMenuViewer: NSObject {
-    let metadata: tableMetadata
+    var metadata: tableMetadata
     let controller: NCMainTabBarController?
     let viewController: UIViewController?
     let webView: Bool
@@ -35,6 +35,9 @@ class NCContextMenuViewer: NSObject {
     }
 
     func viewMenu(preferredTopElementSize: UIMenu.ElementSize = .medium, onToggleFavorite: (() -> Void)? = nil) -> UIMenu? {
+        if let metadata = database.getMetadataFromOcId(metadata.ocId) {
+            self.metadata = metadata
+        }
         guard let controller,
               let capabilities = NCNetworking.shared.capabilities[metadata.account] else {
             return nil
@@ -72,7 +75,10 @@ class NCContextMenuViewer: NSObject {
             )
         }
 
-        if isFileOfAccount, onToggleFavorite != nil || !metadata.lock {
+        if isFileOfAccount,
+           !metadata.lock,
+           !metadata.isDirectoryE2EE,
+           !metadata.e2eEncrypted {
             topMenuItems.append(NCContextMenuActions.favorite(metadata: metadata, onToggle: onToggleFavorite))
         }
 
@@ -83,6 +89,12 @@ class NCContextMenuViewer: NSObject {
         if !webView,
            metadata.isPDF {
             openingActions.append(contentsOf: makePDFActions())
+        }
+
+        if !webView, isFileOfAccount,
+           NCNetworking.shared.isOnline,
+           metadata.isSavebleAsImage {
+            savingActions.append(NCContextMenuActions.saveAsScan(metadata: metadata, sceneIdentifier: controller.sceneIdentifier))
         }
 
         if !webView, isFileOfAccount,
@@ -102,6 +114,10 @@ class NCContextMenuViewer: NSObject {
             })
         }
 
+        if !webView, metadata.isSavebleInCameraRoll {
+            savingActions.append(ContextMenuActions.saveMediaAction(selectedMediaMetadatas: [metadata], controller: controller))
+        }
+
         if !webView, isFileOfAccount,
            metadata.isCopyableMovable {
             editingActions.append(NCContextMenuActions.moveOrCopy(metadatas: [metadata], account: metadata.account, controller: controller))
@@ -118,16 +134,50 @@ class NCContextMenuViewer: NSObject {
             savingActions.append(NCContextMenuActions.setAvailableOffline(metadatas: [metadata], isAnyOffline: isOffline, controller: controller))
         }
 
+        // LIVE PHOTO
         if !webView,
            NCNetworking.shared.isOnline,
            let metadataMOV = NCManageDatabase.shared.getMetadataLivePhoto(metadata: metadata) {
             savingActions.append(NCContextMenuActions.saveLivePhoto(metadata: metadata, metadataMOV: metadataMOV, windowScene: windowScene))
         }
 
+
+        //
+        // ADD TO ALBUM
+        //
+        // Check if file is image or video and add "Add to Album" action
+        if metadata.isImage || metadata.isVideo {
+            menuElements.append(UIAction(
+                title: NSLocalizedString("_add_to_album", comment: ""),
+                image: NCUtility().loadImage(named: "plus", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor),
+                handler: { _ in
+                    // Present existing albums UI to add this media item
+                    NCMediaNavigationController.presentExistingAlbums(controller: controller, selectedPhotos: [self.metadata.ocId])
+                }
+            ))
+        }
+        
+        if !webView,
+           metadata.isCopyableMovable {
+            menuElements.append(NCContextMenuActions.moveOrCopy(metadatas: [metadata], account: metadata.account, controller: controller))
+        }
+
+        if !webView,
+           NCNetworking.shared.isOnline,
+           let metadataMOV = NCManageDatabase.shared.getMetadataLivePhoto(metadata: metadata) {
+            menuElements.append(NCContextMenuActions.saveLivePhoto(metadata: metadata, metadataMOV: metadataMOV, windowScene: windowScene))
+        }
+
         if !webView,
            NCNetworking.shared.isOnline,
            metadata.isSavebleAsImage {
             savingActions.append(NCContextMenuActions.saveAsScan(metadata: metadata, sceneIdentifier: controller.sceneIdentifier))
+        }
+
+        if !webView,
+           metadata.isImage,
+           utilityFileSystem.fileSizeIfExists(metadata) {
+            editingActions.append(makeModifyWithQuickLook())
         }
 
         if !webView, isFileOfAccount,
@@ -271,14 +321,14 @@ class NCContextMenuViewer: NSObject {
     // MARK: - Private Action Makers
 
     private func shouldShowDetails(for capabilities: NKCapabilities.Capabilities) -> Bool {
-        capabilities.fileSharingApiEnabled || capabilities.filesComments || !capabilities.activity.isEmpty
+        capabilities.fileSharingApiEnabled || capabilities.filesComments || !capabilities.activity.isEmpty // !metadata.isDirectoryE2EE, !metadata.e2eEncrypted
     }
 
     private func makePDFActions() -> [UIAction] {
         [
             UIAction(
                 title: NSLocalizedString("_search_", comment: ""),
-                image: UIImage(systemName: "magnifyingglass")
+                image: UIImage(named: "search")?.withTintColor(NCBrandColor.shared.iconImageColor)
             ) { _ in
                 NotificationCenter.default.postOnMainThread(
                     name: NCGlobal.shared.notificationCenterMenuSearchTextPDF
@@ -286,7 +336,7 @@ class NCContextMenuViewer: NSObject {
             },
             UIAction(
                 title: NSLocalizedString("_go_to_page_", comment: ""),
-                image: UIImage(systemName: "number.circle")
+                image: UIImage(named: "go-to-page")?.image(color: NCBrandColor.shared.iconImageColor, size: 24).withTintColor(NCBrandColor.shared.iconImageColor)
             ) { _ in
                 NotificationCenter.default.postOnMainThread(
                     name: NCGlobal.shared.notificationCenterMenuGotToPageInPDF
@@ -297,8 +347,8 @@ class NCContextMenuViewer: NSObject {
 
     private func makeModifyWithQuickLook() -> UIAction {
         return UIAction(
-            title: NSLocalizedString("_edit_", comment: ""),
-            image: utility.loadImage(named: "pencil.tip.crop.circle", colors: [NCBrandColor.shared.iconImageColor])
+            title: NSLocalizedString("_modify_", comment: ""),
+            image: utility.loadImage(named: "pencil.tip.crop.circle", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor)
         ) { _ in
             Task {
                 if !self.utilityFileSystem.fileSizeIfExists(self.metadata) {
