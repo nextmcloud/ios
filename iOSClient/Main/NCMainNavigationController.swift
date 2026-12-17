@@ -209,7 +209,10 @@ class NCMainNavigationController: UINavigationController, UINavigationController
             return
         }
 
-        guard !isEditingContent,
+        guard !(collectionViewCommon?.isEditMode ?? false),
+              !(trashViewController?.isEditMode ?? false),
+              !(mediaViewController?.isEditMode ?? false),
+//              !(topViewController is NCViewerMediaPage),
               !(topViewController is NCViewerPDF),
               !(topViewController is NCViewerRichdocuments),
               !(topViewController is NCViewerDirectEditing)
