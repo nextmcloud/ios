@@ -55,7 +55,7 @@ class AppUpdater {
             return true
         }
     }
-    
+
     func checkUpdate(completion: @escaping (String?, Bool?) -> Void) {
         let remoteConfig = RemoteConfig.remoteConfig()
         remoteConfig.fetch(withExpirationDuration: 1) { (status, error) in

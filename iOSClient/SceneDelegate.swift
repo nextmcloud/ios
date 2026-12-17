@@ -6,13 +6,15 @@ import Foundation
 import UIKit
 import NextcloudKit
 import WidgetKit
-import SwiftEntryKit
 import SwiftUI
 import LucidBanner
 import CoreLocation
+import LucidBanner
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    var lucidBanner: LucidBanner?
+
     private let appDelegate = UIApplication.shared.delegate as? AppDelegate
     private var privacyProtectionWindow: UIWindow?
     private var passcodeWindow: NCPasscodeWindow?
@@ -32,8 +34,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Ensure MoEngage is initialized for multi-scene setups
 //        MoEngageAnalytics.setupIfNeeded()
 
+
         let versionApp = NCUtility().getVersionMaintenance()
         var lastVersion: String?
+
+        lucidBanner = LucidBannerRegistry.shared.banner(for: windowScene)
 
         if let groupDefaults = UserDefaults(suiteName: NCBrandOptions.shared.capabilitiesGroup) {
             lastVersion = groupDefaults.string(forKey: NCGlobal.shared.udLastVersion)
@@ -75,13 +80,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         } else {
             self.startNextcloud(scene: scene, withActivateSceneForAccount: false)
         }
-        
-//        if let tabBarController = window?.rootViewController as? UITabBarController {
-//           if #available(iOS 18.0, *) {
-//               // Forces the "Compact" (iPhone) size class so the tab bar stays at the bottom
-//               tabBarController.traitOverrides.horizontalSizeClass = .compact
-//           }
-//       }
     }
 
     private func startNextcloud(scene: UIScene, withActivateSceneForAccount activateSceneForAccount: Bool) {
@@ -162,8 +160,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 NotificationCenter.default.postOnMainThread(name: self.global.notificationCenterChangeTheming, userInfo: ["account": activeTblAccount.account])
             }
 
-            // Set up networking session
+            // Start Networking Process
             await NCNetworkingProcess.shared.setCurrentAccount(activeTblAccount.account)
+            await NCNetworkingProcess.shared.startTimer(interval: NCNetworkingProcess.shared.maxInterval)
         }
 
         // Set up networking session for all configured accounts
@@ -200,9 +199,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             window?.makeKeyAndVisible()
             // Also protect interfaces created after an asynchronous maintenance or migration.
             requestPasscodeIfNeeded(controller: controller)
+            //
+
             // Re-evaluate in-app messages after main interface is visible
             MoEngageAnalytics.shared.displayInAppNotificationSafely(reason: "main interface launched")
-            //
+
             if activateSceneForAccount {
                 self.activateSceneForAccount(scene, account: activeTblAccount.account, controller: controller)
             }
@@ -226,6 +227,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         hidePrivacyProtectionWindow()
         LucidBannerRegistry.shared.remove(for: windowScene)
         lucidBanner = nil
+
 
 
         print("[DEBUG] Scene did disconnect")
@@ -273,19 +275,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         AnalyticsHelper.shared.trackAppVersion(oldVersion: oldVersion)
         if let userAccount = NCManageDatabase.shared.getActiveTableAccount() {
             AnalyticsHelper.shared.trackUsedStorageData(quotaUsed: userAccount.quotaUsed)
+            // Keep the MoEngage identity in sync for accounts created before the identity was set
+            AnalyticsHelper.shared.trackUserData()
         }
 
         NCSettingsBundleHelper.setVersionAndBuildNumber()
         NCSettingsBundleHelper.checkAndExecuteSettings(delay: 0.5)
-        
+
         // Re-evaluate in-app messages when scene becomes active
-//        Task { @MainActor in
-            MoEngageAnalytics.shared.displayInAppNotificationSafely(reason: "scene did become active")
-//        }
-        
-//        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-//            MoEngageAnalytics.shared.requestAppStoreReview()
-//        }
+        MoEngageAnalytics.shared.displayInAppNotificationSafely(reason: "scene did become active")
 
         hidePrivacyProtectionWindow()
 
@@ -310,13 +308,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
 
         if NCPreferences().privacyScreenEnabled {
-            if SwiftEntryKit.isCurrentlyDisplaying {
-                SwiftEntryKit.dismiss {
-                    self.showPrivacyProtectionWindow()
-                }
-            } else {
-                showPrivacyProtectionWindow()
-            }
+            showPrivacyProtectionWindow()
         }
     }
 
@@ -368,7 +360,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                     return true
                 }
                 group.addTask {
-                    try? await Task.sleep(nanoseconds: 25 * 1_000_000_000) // ~25s
+                    try? await Task.sleep(for: .seconds(25))
                     return false
                 }
                 return await group.next() ?? false
@@ -402,15 +394,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             return
         }
 
-        func getMatchedAccount(userId: String, url: String) async -> tableAccount? {
+        func getMatchedAccount(user: String, url: String, account: String? = nil) async -> tableAccount? {
             let tblAccounts = await NCManageDatabase.shared.getAllTableAccountAsync()
 
             for tblAccount in tblAccounts {
-                let urlBase = URL(string: tblAccount.urlBase)
-                if url.contains(urlBase?.host ?? "") && userId == tblAccount.userId {
+                let host = URL(string: tblAccount.urlBase)?.host() ?? ""
+
+                if (account == tblAccount.account) || (url.contains(host) && user == tblAccount.userId) {
                     await NCAccount().changeAccount(tblAccount.account, userProfile: nil, controller: controller)
                     // wait switch account
-                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    try? await Task.sleep(for: .seconds(1))
                     return tblAccount
                 }
             }
@@ -462,11 +455,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 }
 
                 Task {
-                    if await getMatchedAccount(userId: userScheme, url: urlScheme) == nil {
+                    if await getMatchedAccount(user: userScheme, url: urlScheme) == nil {
                         let message = String(
-                            format: NSLocalizedString("_account_does_not_exist_", comment: ""),
+                            format: NSLocalizedString("account_does_not_exist", comment: ""),
                             userScheme,
                         )
+
                         let alertController = UIAlertController(title: NSLocalizedString("_info_", comment: ""), message: message, preferredStyle: .alert)
                         alertController.addAction(UIAlertAction(title: NSLocalizedString("_ok_", comment: ""), style: .default, handler: { _ in }))
 
@@ -524,36 +518,42 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         else if scheme == self.global.appScheme && action == "open-file" {
             if let urlComponents = URLComponents(url: url, resolvingAgainstBaseURL: false) {
-                var serverUrl: String = ""
-                var fileName: String = ""
                 let queryItems = urlComponents.queryItems
                 guard let userScheme = queryItems?.filter({ $0.name == "user" }).first?.value,
-                      let pathScheme = queryItems?.filter({ $0.name == "path" }).first?.value,
-                      let linkScheme = queryItems?.filter({ $0.name == "link" }).first?.value else { return}
+                      // let pathScheme = queryItems?.filter({ $0.name == "path" }).first?.value,
+                      let linkScheme = queryItems?.filter({ $0.name == "link" }).first?.value else {
+                    return
+                }
+                let domain = URL(string: linkScheme)?.host ?? ""
+                let accountScheme = queryItems?.filter({ $0.name == "account" }).first?.value
 
                 Task {
-                    guard let tblAccount = await getMatchedAccount(userId: userScheme, url: linkScheme) else {
-                        guard let domain = URL(string: linkScheme)?.host else { return }
+                    guard let tblAccount = await getMatchedAccount(user: userScheme, url: linkScheme, account: accountScheme) else {
 
-                        fileName = (pathScheme as NSString).lastPathComponent
-                        let message = String(format: NSLocalizedString("_account_not_available_", comment: ""), userScheme, domain, fileName)
+                        let message = String(format: NSLocalizedString("_account_not_available_", comment: ""), userScheme, domain)
                         let alertController = UIAlertController(title: NSLocalizedString("_info_", comment: ""), message: message, preferredStyle: .alert)
                         alertController.addAction(UIAlertAction(title: NSLocalizedString("_ok_", comment: ""), style: .default, handler: { _ in }))
 
                         controller.present(alertController, animated: true)
                         return
                     }
-                    let davFiles = "remote.php/dav/files/" + tblAccount.userId
 
-                    if pathScheme.contains("/") {
-                        fileName = (pathScheme as NSString).lastPathComponent
-                        serverUrl = tblAccount.urlBase + "/" + davFiles + "/" + (pathScheme as NSString).deletingLastPathComponent
-                    } else {
-                        fileName = pathScheme
-                        serverUrl = tblAccount.urlBase + "/" + davFiles
+                    let results = await NextcloudKit.shared.getFileFromFileIdAsync(link: linkScheme,
+                                                                                   account: tblAccount.account)
+                    if results.error == .success, let file = results.file {
+                        let metadata = await NCManageDatabaseCreateMetadata().convertFileToMetadataAsync(file)
+                        await NCManageDatabase.shared.addMetadataAsync(metadata)
+                        if metadata.hasPreview {
+                            let results = await NextcloudKit.shared.downloadPreviewAsync(fileId: metadata.fileId, etag: metadata.etag, account: metadata.account)
+                            if results.error == .success,
+                               let data = results.responseData?.data {
+                                NCUtility().createImageFileFrom(data: data, metadata: metadata)
+                            }
+                        }
+                        await NCNetworking.shared.openFileView(serverUrl: metadata.serverUrl,
+                                                               metadata: metadata,
+                                                               sceneIdentifier: controller.sceneIdentifier)
                     }
-
-                    NCNetworking.shared.openFileViewInFolder(serverUrl: serverUrl, fileNameBlink: nil, fileNameOpen: fileName, sceneIdentifier: controller.sceneIdentifier)
                 }
             }
 
@@ -572,20 +572,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             }
 
             Task {
-                _ = await getMatchedAccount(userId: userScheme, url: urlScheme)
+                _ = await getMatchedAccount(user: userScheme, url: urlScheme)
             }
         } else if let action {
             if DeepLink(rawValue: action) != nil {
                 NCDeepLinkHandler().parseDeepLink(url, controller: controller)
             }
         } else {
-            let applicationHandle = NCApplicationHandle()
-            let isHandled = applicationHandle.applicationOpenURL(url)
-            if isHandled {
-                return
-            } else {
-                scene.open(url, options: nil)
-            }
+            scene.open(url, options: nil)
         }
     }
 
@@ -735,7 +729,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             privacyProtectionWindow?.isHidden = false
             return
         }
-        
+
         guard let windowScene = self.window?.windowScene else {
             return
         }
@@ -823,15 +817,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         MoEngageAnalytics.shared.displayInAppNotificationSafely(reason: "activated scene for account")
 
         Task {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            try? await Task.sleep(for: .seconds(1))
 
             let num = await NCAutoUpload.shared.initAutoUpload()
             nkLog(start: "Auto upload with \(num) photo")
 
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            try? await Task.sleep(for: .seconds(1.5))
             await NCService().startRequestServicesServer(account: account, controller: controller)
 
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            try? await Task.sleep(for: .seconds(2))
             await NCNetworking.shared.verifyZombie()
             // Last: an account whose server cannot be reached waits for its timeout.
             await NCAccount().checkRemoteUsers(except: account, controller: controller)
@@ -888,7 +882,8 @@ extension SceneDelegate: NCAccountRequestDelegate {
 
 // MARK: - Scene Manager
 
-final class SceneManager: @unchecked Sendable {
+@MainActor
+final class SceneManager {
     static let shared = SceneManager()
     private var sceneController: [NCMainTabBarController: UIScene] = [:]
 
@@ -938,7 +933,9 @@ final class SceneManager: @unchecked Sendable {
     }
 
     func getWindow(scene: UIScene?) -> UIWindow? {
-        return (scene as? UIWindowScene)?.keyWindow
+        guard let windowScene = scene as? UIWindowScene else { return nil }
+
+        return windowScene.keyWindow
     }
 
     func getWindow(controller: UITabBarController?) -> UIWindow? {
@@ -970,7 +967,7 @@ final class SceneManager: @unchecked Sendable {
                 .compactMap { $0 as? UIWindowScene }
                 .first
     }
-    
+
     func getWindow(sceneIdentifier: String?) -> UIWindow? {
         // Try exact match via your registry
         if let sceneIdentifier,
@@ -1021,4 +1018,3 @@ final class SceneManager: @unchecked Sendable {
         return NCSession.shared.getSession(controller: controller)
     }
 }
-
