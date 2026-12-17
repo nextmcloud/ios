@@ -138,7 +138,6 @@ class NCCreateFormUploadConflict: UIViewController {
                 self.metadatasConflictNewFiles.append(metadata.ocId)
                 self.metadatasConflictAlreadyExistingFiles.append(metadata.ocId)
             }
-
             self.buttonContinueTouch(action)
         }))
 
@@ -460,7 +459,6 @@ extension NCCreateFormUploadConflict: UITableViewDataSource {
                     cell.labelDetailNewFile.text = utility.getRelativeDateTitle(metadataNewFile.date as Date) + "\n" + utilityFileSystem.transformedSize(fileSize)
 
                 } catch { print("Error: \(error)") }
-
             }
 
             if metadatasConflictNewFiles.contains(metadataNewFile.ocId) {
