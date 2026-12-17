@@ -343,14 +343,69 @@ class AlbumDetailsViewModel: ObservableObject {
             return
         }
 
-        isLoadingPopupVisible = true
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            let added = await AlbumsManager.shared.addPhotos(selectedPhotos, to: self.album, windowScene: self.windowScene)
-            self.isLoadingPopupVisible = false
-            guard added else { return }
-            self.loadAlbumPhotos(force: true)
-            AlbumsManager.shared.syncAlbums(for: self.account)
+        self.isLoadingPopupVisible = true
+        let group = DispatchGroup()
+        var hadAnySuccess = false
+
+        for photo in selectedPhotos {
+            guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(photo) else {
+                Task {
+                    await showErrorBanner(
+                        windowScene: self.windowScene,
+                        text: NKError.invalidData.errorDescription
+                    )
+                }
+                continue
+            }
+            group.enter()
+
+            NextcloudKit.shared.copyPhotoToAlbum(
+                account: account,
+                sourcePath: metadata.serverUrlFileName,
+                albumName: album.name,
+                fileName: metadata.fileName
+            ) { [weak self] result in
+                Task { @MainActor [weak self] in
+                    defer { group.leave() }
+                    switch result {
+                    case .success:
+                        hadAnySuccess = true
+                    case .failure(let error):
+                        Task {
+                            // Handle duplicate-in-album gracefully: NKError with code 409
+                            let nkErr = NKError(error: error)
+                            let conflictCode = NCGlobal.shared.errorConflict
+
+                            if nkErr.errorCode == conflictCode || (nkErr.error as? NKError)?.errorCode == conflictCode {
+                                let message = NSLocalizedString("_album_file_already_exists_", comment: "Photo already in the album")
+                                let conflict = NKError(errorCode: conflictCode, errorDescription: message)
+                                await showErrorBanner(windowScene: self?.windowScene, error: conflict)
+                            } else {
+                                await showErrorBanner(windowScene: self?.windowScene, text: nkErr.errorDescription)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        group.notify(queue: .main) { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isLoadingPopupVisible = false
+                guard hadAnySuccess else { return }
+                AlbumsManager.shared.invalidatePhotoRequest(for: self.album)
+                self.loadAlbumPhotos()
+                AlbumsManager.shared.syncAlbums(for: self.account)
+            }
+        }
+    }
+}
+
+extension AlbumDetailsViewModel: AlbumActionHandler {
+    func deleteMetadataFromAlbum(_ selectedMetadatas: [tableMetadata]) {
+        Task {
+            await self.deletePhotos(with: selectedMetadatas)
         }
     }
 }

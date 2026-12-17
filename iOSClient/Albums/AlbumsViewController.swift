@@ -74,8 +74,7 @@ class AlbumsViewController: UIViewController {
     private func updateAlbumsIfNeeded(for controller: NCMainTabBarController) {
         guard controller.account != displayedAccount else { return }
 
-        let isChangingAccount = displayedAccount != nil
-        if isChangingAccount {
+        if displayedAccount != nil {
             initialAlbum = nil
         }
         showAlbums(for: controller)

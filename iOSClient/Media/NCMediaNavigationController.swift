@@ -187,12 +187,19 @@ class NCMediaNavigationController: NCMainNavigationController {
         pushViewController(hostingController(screen, title: title, account: account), animated: true)
     }
 
-    private func hostingController(_ view: some View, title: String, account: String) -> UIViewController {
-        let hostingController = UIHostingController(rootView: view.environment(\.localAccount, account))
-        hostingController.title = title
-        hostingController.navigationItem.largeTitleDisplayMode = .never
-        hostingController.view.tintColor = NCBrandColor.shared.getElement(account: account)
-        return hostingController
+        desiredItems.append(transfersButtonItem)
+
+        if let optionMenu = await self.createOptionMenu() {
+            optionButtonItem.menu = optionMenu
+            desiredItems.append(optionButtonItem)
+        }
+
+        let group = UIBarButtonItemGroup(
+            barButtonItems: desiredItems,
+            representativeItem: nil
+        )
+
+        topViewController?.navigationItem.trailingItemGroups = [group]
     }
 
     override func createOptionMenu() async -> UIMenu? {
@@ -225,11 +232,9 @@ class NCMediaNavigationController: NCMainNavigationController {
             Task { @MainActor in
                 await media.loadDataSource()
                 await media.networkRemoveAll()
-                // Searches stop while selecting: look again for new media.
-                media.searchNewMedia()
+                await self.updateMenuOption()
             }
         }
-
         let viewFilterMenu = UIMenu(title: "", options: [.singleSelection, .displayInline], children: [
             UIAction(title: NSLocalizedString("_media_viewimage_show_", comment: ""), image: utility.loadImage(named: "photo")) { _ in
                 media.showOnlyImages = true
@@ -330,9 +335,7 @@ class NCMediaNavigationController: NCMainNavigationController {
             }))
             self.present(alert, animated: true)
         }
-
-        let playMenu = UIMenu(title: NSLocalizedString("_play_", comment: ""), image: utility.loadImage(named: "play.circle"), children: [playFile, playURL])
-
+        
         let selectAll = UIMenu(title: "", options: .displayInline, children: [
             UIAction(
                 title: NSLocalizedString("_select_all_", comment: ""),
@@ -356,8 +359,8 @@ class NCMediaNavigationController: NCMainNavigationController {
         let actionsInEditMode: [UIAction] = [
             
             UIAction(
-                title: NSLocalizedString("_add_to_album_", comment: ""),
-                image: utility.loadImage(named: "photo.badge.plus.fill"),
+                title: NSLocalizedString("_add_to_album", comment: ""),
+                image: utility.loadImage(named: "plus", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor),
                 handler: { _ in
                     guard let controller = self.controller else { return }
                     NCMediaNavigationController.presentExistingAlbums(presentingController: controller, selectedPhotos: media.fileSelect, account: controller.account)
@@ -399,7 +402,6 @@ class NCMediaNavigationController: NCMainNavigationController {
             // Searches stop while selecting: look again for new media.
             media.searchNewMedia()
             await self.updateMenuOption()
-
         }
     }
     
@@ -417,11 +419,6 @@ class NCMediaNavigationController: NCMainNavigationController {
         alert.addTextField { textField in
             textField.placeholder = NSLocalizedString("_albums_list_new_album_popup_hint_", comment: "")
         }
-
-        alert.addAction(UIAlertAction(title: NSLocalizedString("_albums_list_new_album_popup_negative_btn_", comment: ""), style: .default) { _ in
-            onCancel()
-        })
-
         alert.addAction(UIAlertAction(title: NSLocalizedString("_albums_list_new_album_popup_positive_btn_", comment: ""), style: .default) { _ in
             let text = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             // The same rules as the New album field of the Albums screens.
@@ -467,6 +464,9 @@ class NCMediaNavigationController: NCMainNavigationController {
                          if !(error is CancellationError) {
                              await showErrorBanner(windowScene: controller.viewIfLoaded?.window?.windowScene, error: (error as? NKError) ?? NKError(error: error))
                          }
+                     } else {
+                         // Album not yet visible in the sync result; still notify UI to refresh
+                         NotificationCenter.default.post(name: NCMediaNavigationController.photosAddedToAlbumNotification, object: nil)
                      }
                      // Leave selection mode and show the albums as they are.
                      NotificationCenter.default.post(name: NCMediaNavigationController.photosAddedToAlbumNotification, object: controller)
@@ -519,19 +519,14 @@ class NCMediaNavigationController: NCMainNavigationController {
     
     private static func showAlbumAndNotify(_ album: Album) {
         DispatchQueue.main.async {
-            guard controller.viewIfLoaded?.window != nil,
-                  album.account == controller.account,
-                  let navigationController = controller.viewControllers?.compactMap({ $0 as? NCAlbumsNavigationController }).first,
-                  let albumsListController = navigationController.viewControllers.first,
-                  let albumsController = UIStoryboard(name: "NCAlbums", bundle: nil)
-                    .instantiateInitialViewController() as? AlbumsViewController else {
-                return
-            }
-
-            albumsController.initialAlbum = album
-            navigationController.setViewControllers([albumsListController, albumsController], animated: false)
-            controller.selectedViewController = navigationController
-            NotificationCenter.default.post(name: photosAddedToAlbumNotification, object: controller)
+            // Ensure Albums tab is selected and get its navigation controller
+            let nav = ensureAlbumsContextSelectedAndGetNavController()
+            // Pop the Albums navigation stack to root (e.g., dashboard) to ensure a clean state
+            nav?.popToRootViewController(animated: false)
+            // Notify listeners to show the album details
+            NotificationCenter.default.post(name: NCMediaNavigationController.showAlbumDetailsNotification, object: album)
+            // Let Media UI exit edit mode and refresh
+            NotificationCenter.default.post(name: NCMediaNavigationController.photosAddedToAlbumNotification, object: nil)
         }
     }
     
@@ -541,13 +536,11 @@ class NCMediaNavigationController: NCMainNavigationController {
             showAlbumAndNotify(album)
             return
         }
-
         Task { @MainActor in
             let windowScene = controller.viewIfLoaded?.window?.windowScene
             guard await AlbumsManager.shared.addPhotos(selectedPhotos, to: album, windowScene: windowScene) else { return }
             AlbumsManager.shared.syncAlbums(for: controller.account)
             showAlbumAndNotify(album, controller: controller)
-
         }
     }
     
