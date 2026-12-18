@@ -183,8 +183,9 @@
 		AFCE353327E4ED1900FEA6C2 /* UIToolbar+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFCE353227E4ED1900FEA6C2 /* UIToolbar+Extension.swift */; };
 		AFCE353527E4ED5900FEA6C2 /* DateFormatter+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFCE353427E4ED5900FEA6C2 /* DateFormatter+Extension.swift */; };
 		AFCE353727E4ED7B00FEA6C2 /* NCShareCells.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFCE353627E4ED7B00FEA6C2 /* NCShareCells.swift */; };
-		AFCE353927E5DE0500FEA6C2 /* Shareable.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFCE353827E5DE0400FEA6C2 /* Shareable.swift */; };
+		1988A11C0000000000000001 /* Shareable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1988A11C0000000000000002 /* Shareable.swift */; };
 		B5E6D3241C08B33DD08B09FE /* NCLoginAppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F79FDB4AA1ACCC1AD414CDD /* NCLoginAppConfig.swift */; };
+		AFCE353927E5DE0500FEA6C2 /* NCShare+Helper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFCE353827E5DE0400FEA6C2 /* NCShare+Helper.swift */; };
 		B601AA012F10000100C0D3E5 /* NCLogFilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B601AA002F10000100C0D3E5 /* NCLogFilesView.swift */; };
 		BAF64949B487A080A98F83F2 /* NKErrorUserFriendlyMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 320C20803A58DAF7575440A8 /* NKErrorUserFriendlyMessageTests.swift */; };
 		BB6422A1935553376638E7BF /* NCAccountSetupModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8E39D2FC977AA9ACE6A0F05 /* NCAccountSetupModelTests.swift */; };
@@ -203,8 +204,30 @@
 		C7724CB38D2A7B4B98CA1AFA /* NCLoginServerErrorClassifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE2A4CC67E2712B70FCFC090 /* NCLoginServerErrorClassifierTests.swift */; };
 		C7D2A1F04E6B4A9F8E3D5A11 /* NCMediaDatePickerModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D2A1F04E6B4A9F8E3D5A12 /* NCMediaDatePickerModelTests.swift */; };
 		CB3666201AF7550816B5CD6A /* NCContextMenuComment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8932E90EC4278026D86CCCC9 /* NCContextMenuComment.swift */; };
+		B52FAEAA2DA8EF0C001AB1BD /* ScanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEA92DA8EF0C001AB1BD /* ScanTests.swift */; };
+		B52FAEAC2DA8EF2C001AB1BD /* NCCreateFormUploadScanDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEAB2DA8EF2C001AB1BD /* NCCreateFormUploadScanDocument.swift */; };
+		B52FAEC02DA8EF84001AB1BD /* FileNameInputTextField.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEAD2DA8EF84001AB1BD /* FileNameInputTextField.swift */; };
+		B52FAEC12DA8EF84001AB1BD /* ScanDocumentPathView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEB92DA8EF84001AB1BD /* ScanDocumentPathView.swift */; };
+		B52FAEC22DA8EF84001AB1BD /* PNGImageSaveSwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEB72DA8EF84001AB1BD /* PNGImageSaveSwitchView.swift */; };
+		B52FAEC32DA8EF84001AB1BD /* SetPDFPasswordSwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEBB2DA8EF84001AB1BD /* SetPDFPasswordSwitchView.swift */; };
+		B52FAEC42DA8EF84001AB1BD /* PdfWithOcrSwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEB32DA8EF84001AB1BD /* PdfWithOcrSwitchView.swift */; };
+		B52FAEC52DA8EF84001AB1BD /* PasswordInputField.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEB12DA8EF84001AB1BD /* PasswordInputField.swift */; };
+		B52FAEC62DA8EF84001AB1BD /* JPGImageSaveSwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEAF2DA8EF84001AB1BD /* JPGImageSaveSwitchView.swift */; };
+		B52FAEC72DA8EF84001AB1BD /* PdfWithoutOcrSwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEB52DA8EF84001AB1BD /* PdfWithoutOcrSwitchView.swift */; };
+		B52FAEC82DA8EF84001AB1BD /* TextFileWithOcrSwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52FAEBD2DA8EF84001AB1BD /* TextFileWithOcrSwitchView.swift */; };
+		B52FAEC92DA8EF84001AB1BD /* PdfWithOcrSwitchView.xib in Resources */ = {isa = PBXBuildFile; fileRef = B52FAEB42DA8EF84001AB1BD /* PdfWithOcrSwitchView.xib */; };
+		B52FAECA2DA8EF84001AB1BD /* PasswordInputField.xib in Resources */ = {isa = PBXBuildFile; fileRef = B52FAEB22DA8EF84001AB1BD /* PasswordInputField.xib */; };
+		B52FAECB2DA8EF84001AB1BD /* ScanDocumentPathView.xib in Resources */ = {isa = PBXBuildFile; fileRef = B52FAEBA2DA8EF84001AB1BD /* ScanDocumentPathView.xib */; };
+		B52FAECC2DA8EF84001AB1BD /* SetPDFPasswordSwitchView.xib in Resources */ = {isa = PBXBuildFile; fileRef = B52FAEBC2DA8EF84001AB1BD /* SetPDFPasswordSwitchView.xib */; };
+		B52FAECD2DA8EF84001AB1BD /* PNGImageSaveSwitchView.xib in Resources */ = {isa = PBXBuildFile; fileRef = B52FAEB82DA8EF84001AB1BD /* PNGImageSaveSwitchView.xib */; };
+		B52FAECE2DA8EF84001AB1BD /* FileNameInputTextField.xib in Resources */ = {isa = PBXBuildFile; fileRef = B52FAEAE2DA8EF84001AB1BD /* FileNameInputTextField.xib */; };
+		B52FAECF2DA8EF84001AB1BD /* TextFileWithOcrSwitchView.xib in Resources */ = {isa = PBXBuildFile; fileRef = B52FAEBE2DA8EF84001AB1BD /* TextFileWithOcrSwitchView.xib */; };
+		B52FAED02DA8EF84001AB1BD /* JPGImageSaveSwitchView.xib in Resources */ = {isa = PBXBuildFile; fileRef = B52FAEB02DA8EF84001AB1BD /* JPGImageSaveSwitchView.xib */; };
+		B52FAED12DA8EF84001AB1BD /* PdfWithoutOcrSwitchView.xib in Resources */ = {isa = PBXBuildFile; fileRef = B52FAEB62DA8EF84001AB1BD /* PdfWithoutOcrSwitchView.xib */; };
+		C04E2F232A17BB4D001BAD85 /* FilesIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04E2F222A17BB4D001BAD85 /* FilesIntegrationTests.swift */; };
 		CE912E9A105B4B3093D49FFB /* NCCollectionViewDataSourceUpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53C8CA735ABC4AFE9AFA073A /* NCCollectionViewDataSourceUpdateTests.swift */; };
 		D56DFFE5D5014F66A7C9FED0 /* PasscodeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC6C501EF1104A6A8569D9C1 /* PasscodeUITests.swift */; };
+		D575039F27146F93008DC9DC /* String+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A0D1342591FBC5008F8A13 /* String+Extension.swift */; };
 		D5B6AA7827200C7200D49C24 /* NCActivityTableViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B6AA7727200C7200D49C24 /* NCActivityTableViewCell.swift */; };
 		DE4831E27DECD1D32A381E00 /* NCLoginServerErrorClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E0AE8A484BEB1B166E78D2A /* NCLoginServerErrorClassifier.swift */; };
 		EB511D22564B7B9A605E70AE /* NCErrorContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE0CD9A00D74B01055F238E9 /* NCErrorContext.swift */; };
@@ -1519,10 +1542,31 @@
 		AFCE353227E4ED1900FEA6C2 /* UIToolbar+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIToolbar+Extension.swift"; sourceTree = "<group>"; };
 		AFCE353427E4ED5900FEA6C2 /* DateFormatter+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DateFormatter+Extension.swift"; sourceTree = "<group>"; };
 		AFCE353627E4ED7B00FEA6C2 /* NCShareCells.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCShareCells.swift; sourceTree = "<group>"; };
-		AFCE353827E5DE0400FEA6C2 /* Shareable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shareable.swift; sourceTree = "<group>"; };
+		1988A11C0000000000000002 /* Shareable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shareable.swift; sourceTree = "<group>"; };
 		B601AA002F10000100C0D3E5 /* NCLogFilesView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NCLogFilesView.swift; sourceTree = "<group>"; };
 		B8A7E003F034DBAF9E3F8388 /* NCAirPlayRoutePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAirPlayRoutePickerView.swift; sourceTree = "<group>"; };
 		BB7697C94BA14450A0867940 /* NCContextMenuProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCContextMenuProfile.swift; sourceTree = "<group>"; };
+		AFCE353827E5DE0400FEA6C2 /* NCShare+Helper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NCShare+Helper.swift"; sourceTree = "<group>"; };
+		B52FAEA92DA8EF0C001AB1BD /* ScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanTests.swift; sourceTree = "<group>"; };
+		B52FAEAB2DA8EF2C001AB1BD /* NCCreateFormUploadScanDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCCreateFormUploadScanDocument.swift; sourceTree = "<group>"; };
+		B52FAEAD2DA8EF84001AB1BD /* FileNameInputTextField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileNameInputTextField.swift; sourceTree = "<group>"; };
+		B52FAEAE2DA8EF84001AB1BD /* FileNameInputTextField.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = FileNameInputTextField.xib; sourceTree = "<group>"; };
+		B52FAEAF2DA8EF84001AB1BD /* JPGImageSaveSwitchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JPGImageSaveSwitchView.swift; sourceTree = "<group>"; };
+		B52FAEB02DA8EF84001AB1BD /* JPGImageSaveSwitchView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = JPGImageSaveSwitchView.xib; sourceTree = "<group>"; };
+		B52FAEB12DA8EF84001AB1BD /* PasswordInputField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordInputField.swift; sourceTree = "<group>"; };
+		B52FAEB22DA8EF84001AB1BD /* PasswordInputField.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = PasswordInputField.xib; sourceTree = "<group>"; };
+		B52FAEB32DA8EF84001AB1BD /* PdfWithOcrSwitchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfWithOcrSwitchView.swift; sourceTree = "<group>"; };
+		B52FAEB42DA8EF84001AB1BD /* PdfWithOcrSwitchView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = PdfWithOcrSwitchView.xib; sourceTree = "<group>"; };
+		B52FAEB52DA8EF84001AB1BD /* PdfWithoutOcrSwitchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfWithoutOcrSwitchView.swift; sourceTree = "<group>"; };
+		B52FAEB62DA8EF84001AB1BD /* PdfWithoutOcrSwitchView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = PdfWithoutOcrSwitchView.xib; sourceTree = "<group>"; };
+		B52FAEB72DA8EF84001AB1BD /* PNGImageSaveSwitchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PNGImageSaveSwitchView.swift; sourceTree = "<group>"; };
+		B52FAEB82DA8EF84001AB1BD /* PNGImageSaveSwitchView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = PNGImageSaveSwitchView.xib; sourceTree = "<group>"; };
+		B52FAEB92DA8EF84001AB1BD /* ScanDocumentPathView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanDocumentPathView.swift; sourceTree = "<group>"; };
+		B52FAEBA2DA8EF84001AB1BD /* ScanDocumentPathView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = ScanDocumentPathView.xib; sourceTree = "<group>"; };
+		B52FAEBB2DA8EF84001AB1BD /* SetPDFPasswordSwitchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetPDFPasswordSwitchView.swift; sourceTree = "<group>"; };
+		B52FAEBC2DA8EF84001AB1BD /* SetPDFPasswordSwitchView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = SetPDFPasswordSwitchView.xib; sourceTree = "<group>"; };
+		B52FAEBD2DA8EF84001AB1BD /* TextFileWithOcrSwitchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFileWithOcrSwitchView.swift; sourceTree = "<group>"; };
+		B52FAEBE2DA8EF84001AB1BD /* TextFileWithOcrSwitchView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = TextFileWithOcrSwitchView.xib; sourceTree = "<group>"; };
 		BC6C501EF1104A6A8569D9C1 /* PasscodeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasscodeUITests.swift; sourceTree = "<group>"; };
 		BD83FC9730C1000100A00001 /* NCUploadAssetsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCUploadAssetsModelTests.swift; sourceTree = "<group>"; };
 		BFA11D182026111900000001 /* NCFoldSeparator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCFoldSeparator.swift; sourceTree = "<group>"; };
@@ -2479,6 +2523,7 @@
 				AC7C5A1F74EE459A910325A3 /* NCUnifiedSearchResultTests.swift */,
 				AB1028260000000000040000 /* NCShareLoaderItemProviderTests.swift */,
 				4B74B947E07444CC9CFE0A6C /* NCDocumentEditorSupportTests.swift */,
+				B52FAEA92DA8EF0C001AB1BD /* ScanTests.swift */,
 			);
 			path = NextcloudUnitTests;
 			sourceTree = "<group>";
@@ -2559,6 +2604,31 @@
 				F902B24E44354B6D9F329F12 /* NCPasscodeView.swift */,
 			);
 			path = Passcode;
+			sourceTree = "<group>";
+		};
+		B52FAEBF2DA8EF84001AB1BD /* NMC Views */ = {
+			isa = PBXGroup;
+			children = (
+				B52FAEAD2DA8EF84001AB1BD /* FileNameInputTextField.swift */,
+				B52FAEAE2DA8EF84001AB1BD /* FileNameInputTextField.xib */,
+				B52FAEAF2DA8EF84001AB1BD /* JPGImageSaveSwitchView.swift */,
+				B52FAEB02DA8EF84001AB1BD /* JPGImageSaveSwitchView.xib */,
+				B52FAEB12DA8EF84001AB1BD /* PasswordInputField.swift */,
+				B52FAEB22DA8EF84001AB1BD /* PasswordInputField.xib */,
+				B52FAEB32DA8EF84001AB1BD /* PdfWithOcrSwitchView.swift */,
+				B52FAEB42DA8EF84001AB1BD /* PdfWithOcrSwitchView.xib */,
+				B52FAEB52DA8EF84001AB1BD /* PdfWithoutOcrSwitchView.swift */,
+				B52FAEB62DA8EF84001AB1BD /* PdfWithoutOcrSwitchView.xib */,
+				B52FAEB72DA8EF84001AB1BD /* PNGImageSaveSwitchView.swift */,
+				B52FAEB82DA8EF84001AB1BD /* PNGImageSaveSwitchView.xib */,
+				B52FAEB92DA8EF84001AB1BD /* ScanDocumentPathView.swift */,
+				B52FAEBA2DA8EF84001AB1BD /* ScanDocumentPathView.xib */,
+				B52FAEBB2DA8EF84001AB1BD /* SetPDFPasswordSwitchView.swift */,
+				B52FAEBC2DA8EF84001AB1BD /* SetPDFPasswordSwitchView.xib */,
+				B52FAEBD2DA8EF84001AB1BD /* TextFileWithOcrSwitchView.swift */,
+				B52FAEBE2DA8EF84001AB1BD /* TextFileWithOcrSwitchView.xib */,
+			);
+			path = "NMC Views";
 			sourceTree = "<group>";
 		};
 		C0046CDB2A17B98400D87C9D /* NextcloudUITests */ = {
@@ -2846,7 +2916,7 @@
 				AB7000012F70000100FE2776 /* NCShareDetailsView.swift */,
 				AB7000032F70000100FE2776 /* NCShareDetailsGovernanceModel.swift */,
 				AB7000052F70000100FE2776 /* NCGovernanceLabelSelectorView.swift */,
-				AFCE353827E5DE0400FEA6C2 /* Shareable.swift */,
+				AFCE353827E5DE0400FEA6C2 /* NCShare+Helper.swift */,
 				AA8E03D92D2ED83300E7E89C /* TransientShare.swift */,
 			);
 			path = Share;
@@ -5329,7 +5399,8 @@
 				F704B5E92430C0B800632F5F /* NCCreateFormUploadConflictCell.swift in Sources */,
 				F72D404923D2082500A97FD0 /* NCViewerDirectEditing.swift in Sources */,
 				BFA11D182026111900000002 /* NCFoldSeparator.swift in Sources */,
-				AFCE353927E5DE0500FEA6C2 /* Shareable.swift in Sources */,
+				1988A11C0000000000000001 /* Shareable.swift in Sources */,
+				AFCE353927E5DE0500FEA6C2 /* NCShare+Helper.swift in Sources */,
 				F77BB746289984CA0090FC19 /* UIViewController+Extension.swift in Sources */,
 				F700510522DF6A89003A3356 /* NCShare.swift in Sources */,
 				F72D1007210B6882009C96B7 /* NCPushNotificationEncryption.m in Sources */,
