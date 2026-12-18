@@ -9,7 +9,7 @@ import NextcloudKit
 /// See ``NCViewerImage``, ``NCViewerMedia``, ``NCViewerPDF`` for usage details.
 @MainActor
 class NCContextMenuViewer: NSObject {
-    let metadata: tableMetadata
+    var metadata: tableMetadata
     let controller: NCMainTabBarController?
     let viewController: UIViewController?
     let webView: Bool
@@ -35,6 +35,9 @@ class NCContextMenuViewer: NSObject {
     }
 
     func viewMenu(preferredTopElementSize: UIMenu.ElementSize = .medium, onToggleFavorite: (() -> Void)? = nil) -> UIMenu? {
+        if let metadata = database.getMetadataFromOcId(metadata.ocId) {
+            self.metadata = metadata
+        }
         guard let controller,
               let capabilities = NCNetworking.shared.capabilities[metadata.account] else {
             return nil
@@ -72,7 +75,10 @@ class NCContextMenuViewer: NSObject {
             )
         }
 
-        if isFileOfAccount, onToggleFavorite != nil || !metadata.lock {
+        if isFileOfAccount,
+           (onToggleFavorite != nil || !metadata.lock),
+           !metadata.isDirectoryE2EE,
+           !metadata.e2eEncrypted {
             topMenuItems.append(NCContextMenuActions.favorite(metadata: metadata, onToggle: onToggleFavorite))
         }
 
@@ -83,6 +89,16 @@ class NCContextMenuViewer: NSObject {
         if !webView,
            metadata.isPDF {
             openingActions.append(contentsOf: makePDFActions())
+        }
+
+        if !webView,
+           NCNetworking.shared.isOnline,
+           metadata.isSavebleAsImage {
+            menuElements.append(NCContextMenuActions.saveAsScan(metadata: metadata, sceneIdentifier: controller.sceneIdentifier))
+        }
+
+        if !webView, metadata.isSavebleInCameraRoll {
+            menuElements.append(NCContextMenuActions.saveMediaAction(selectedMediaMetadatas: [metadata], controller: controller))
         }
 
         if !webView, isFileOfAccount,
@@ -100,6 +116,20 @@ class NCContextMenuViewer: NSObject {
                     player.updateMetadata(model.viewerItem(from: renamedMetadata))
                 }
             })
+        }
+
+        //
+        // ADD TO ALBUM
+        //
+        // Check if file is image or video and add "Add to Album" action
+        if metadata.isImage || metadata.isVideo {
+            menuElements.append(UIAction(
+                title: NSLocalizedString("_add_to_album", comment: ""),
+                image: NCUtility().loadImage(named: "plus", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor),
+                handler: { _ in
+                    NCMediaNavigationController.presentExistingAlbums(controller: controller, selectedPhotos: [self.metadata.ocId])
+                }
+            ))
         }
 
         if !webView, isFileOfAccount,
@@ -271,14 +301,43 @@ class NCContextMenuViewer: NSObject {
     // MARK: - Private Action Makers
 
     private func shouldShowDetails(for capabilities: NKCapabilities.Capabilities) -> Bool {
-        capabilities.fileSharingApiEnabled || capabilities.filesComments || !capabilities.activity.isEmpty
+        capabilities.fileSharingApiEnabled || capabilities.filesComments || !capabilities.activity.isEmpty // !metadata.isDirectoryE2EE, !metadata.e2eEncrypted
     }
+
+    private func makeViewInFolderAction(metadata: tableMetadata, controller: NCMainTabBarController, viewController: UIViewController?) -> UIAction {
+        UIAction(
+            title: NSLocalizedString("_view_in_folder_", comment: ""),
+            image: NCUtility().loadImage(named: "arrow.forward.square", colors: [NCBrandColor.shared.iconImageColor]).withTintColor(NCBrandColor.shared.iconImageColor)
+        ) { _ in
+            Task {
+                if let files = await NCNetworking.shared.moveInFolder(serverUrl: metadata.serverUrl,
+                                                                      sceneIdentifier: controller.sceneIdentifier) {
+
+                    files.loadViewIfNeeded()
+                    files.view.layoutIfNeeded()
+                    files.collectionView.layoutIfNeeded()
+
+                    if let mediaViewer = viewController as? NCMediaViewerHostingController {
+                        mediaViewer.close()
+                    } else if let mediaViewer = viewController as? NCVideoVLCViewController {
+                        mediaViewer.closeImmediately()
+                    } else if let mediaViewer = viewController as? NCVideoAVPlayerViewController {
+                        mediaViewer.closeImmediately()
+                    }
+
+                    try? await Task.sleep(for: .seconds(0.6))
+                    files.blinkItem(ocId: metadata.ocId)
+                }
+            }
+        }
+    }
+
 
     private func makePDFActions() -> [UIAction] {
         [
             UIAction(
                 title: NSLocalizedString("_search_", comment: ""),
-                image: UIImage(systemName: "magnifyingglass")
+                image: UIImage(named: "search")?.withTintColor(NCBrandColor.shared.iconImageColor)
             ) { _ in
                 NotificationCenter.default.postOnMainThread(
                     name: NCGlobal.shared.notificationCenterMenuSearchTextPDF
@@ -286,7 +345,7 @@ class NCContextMenuViewer: NSObject {
             },
             UIAction(
                 title: NSLocalizedString("_go_to_page_", comment: ""),
-                image: UIImage(systemName: "number.circle")
+                image: UIImage(named: "go-to-page")?.image(color: NCBrandColor.shared.iconImageColor, size: 24).withTintColor(NCBrandColor.shared.iconImageColor)
             ) { _ in
                 NotificationCenter.default.postOnMainThread(
                     name: NCGlobal.shared.notificationCenterMenuGotToPageInPDF
@@ -298,7 +357,7 @@ class NCContextMenuViewer: NSObject {
     private func makeModifyWithQuickLook() -> UIAction {
         return UIAction(
             title: NSLocalizedString("_edit_", comment: ""),
-            image: utility.loadImage(named: "pencil.tip.crop.circle", colors: [NCBrandColor.shared.iconImageColor])
+            image: utility.loadImage(named: "pencil.tip.crop.circle", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor)
         ) { _ in
             Task {
                 if !self.utilityFileSystem.fileSizeIfExists(self.metadata) {
