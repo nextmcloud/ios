@@ -6,108 +6,59 @@ import UIKit
 import DropDown
 import NextcloudKit
 
-class NCShareUserCell: UITableViewCell {
+class NCShareUserCell: UITableViewCell {//}, NCCellProtocol {
+
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var labelTitle: UILabel!
     @IBOutlet weak var buttonMenu: NCMenuButton!
     @IBOutlet weak var imageStatus: UIImageView!
     @IBOutlet weak var status: UILabel!
+    @IBOutlet weak var btnQuickStatus: UIButton!
+    @IBOutlet weak var imageStatus: UIImageView!
+    @IBOutlet weak var status: UILabel!
     @IBOutlet weak var stackViewQuickStatus: UIStackView!
     @IBOutlet weak var labelQuickStatus: UILabel!
     @IBOutlet weak var imageDownArrow: UIImageView!
+    @IBOutlet weak var imagePermissionType: UIImageView!
+    @IBOutlet weak var imageRightArrow: UIImageView!
+    @IBOutlet weak var imageExpiredDateSet: UIImageView!
+    @IBOutlet weak var imagePasswordSet: UIImageView!
+    @IBOutlet weak var imageAllowedPermission: UIImageView!
+    @IBOutlet weak var leadingContraintofImageRightArrow: NSLayoutConstraint!
 
     var index = IndexPath()
     var avatarButton: NCMenuButton!
+    @IBOutlet weak var labelCanEdit: UILabel!
+    @IBOutlet weak var switchCanEdit: UISwitch!
 
-    var tableShare: tableShare?
-    var isDirectory = false
+    // MARK: - Properties
+    private var indexPathInternal = IndexPath()
+    var tableShare: tableShare? {
+        didSet {
+            updatePermissionUI()
+            if let share = tableShare {
+                labelTitle.text = share.shareWithDisplayname
+                applyIconsIfNeeded()
+            }
+        }
+    }
+    var isDirectory: Bool = false
     let utility = NCUtility()
     weak var delegate: NCShareUserCellDelegate?
 
-    func setupCellUI(userId: String, session: NCSession.Session, metadata: tableMetadata) {
-        guard let tableShare = tableShare else {
-            return
-        }
-        labelTitle.text = (tableShare.shareWithDisplayname.isEmpty ? tableShare.shareWith : tableShare.shareWithDisplayname)
-
-        let type = getTypeString(tableShare)
-        if !type.isEmpty {
-            labelTitle.text?.append(" (\(type))")
-        }
-
-        labelTitle.lineBreakMode = .byTruncatingMiddle
-        labelTitle.textColor = NCBrandColor.shared.textColor
-        isUserInteractionEnabled = true
-        labelQuickStatus.isHidden = false
-        imageDownArrow.isHidden = false
-        buttonMenu.isHidden = false
-        buttonMenu.accessibilityLabel = NSLocalizedString("_more_", comment: "")
-        imageItem.image = NCShareCommon.getImageShareType(shareType: tableShare.shareType)
-
-        let status = utility.getUserStatus(userIcon: tableShare.userIcon, userStatus: tableShare.userStatus, userMessage: tableShare.userMessage)
-        imageStatus.image = status.statusImage
-        self.status.text = status.statusMessage
-
-        // If the initiator or the recipient is not the current user, show the list of sharees without any options to edit it.
-        if tableShare.uidOwner != userId && tableShare.uidFileOwner != userId {
-            isUserInteractionEnabled = false
-            labelQuickStatus.isHidden = true
-            imageDownArrow.isHidden = true
-            buttonMenu.isHidden = true
-        }
-
-        if NCSharePermissions.canEdit(tableShare.permissions, isDirectory: isDirectory) { // Can edit
-            labelQuickStatus.text = NSLocalizedString("_share_editing_", comment: "")
-        } else if tableShare.permissions == NKShare.Permission.read.rawValue { // Read only
-            labelQuickStatus.text = NSLocalizedString("_share_read_only_", comment: "")
-        } else { // Custom permissions
-            labelQuickStatus.text = NSLocalizedString("_custom_permissions_", comment: "")
-        }
-
-        /*
-
-        let fileName = NCSession.shared.getFileName(urlBase: session.urlBase, user: tableShare.shareWith)
-        let results = NCManageDatabase.shared.getImageAvatarLoaded(fileName: fileName)
-
-        imageItem.contentMode = .scaleAspectFill
-
-        if tableShare.shareType == NKShare.ShareType.team.rawValue {
-            imageItem.image = utility.loadImage(named: "custom.person.3.circle.fill", colors: [NCBrandColor.shared.iconImageColor2])
-        } else if results.image == nil {
-            imageItem.image = utility.loadUserImage(for: tableShare.shareWith, displayName: tableShare.shareWithDisplayname, urlBase: metadata.urlBase)
-        } else {
-            imageItem.image = results.image
-        }
-
-
-        if !(results.tblAvatar?.loaded ?? false),
-           NCNetworking.shared.downloadAvatarQueue.operations.filter({ ($0 as? NCOperationDownloadAvatar)?.fileName == fileName }).isEmpty {
-            NCNetworking.shared.downloadAvatarQueue.addOperation(NCOperationDownloadAvatar(user: tableShare.shareWith, fileName: fileName, account: metadata.account, view: self))
-        }
-        */
-
-        stackViewQuickStatus.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openQuickStatus)))
-
-        buttonMenu.menu = nil
-        buttonMenu.showsMenuAsPrimaryAction = true
-
-        // Configure avatar menu
-        avatarButton.menu = delegate?.tapProfileMenu(with: tableShare)
+    var indexPath: IndexPath {
+        get { return index }
+        set { index = newValue }
+    }
+    var avatarImageView: UIImageView? {
+        return imageItem
+    }
+    var fileUser: String? {
+        get { return tableShare?.shareWith }
+        set {}
     }
 
-    private func getTypeString(_ tableShare: tableShareV2) -> String {
-        switch tableShare.shareType {
-        case NKShare.ShareType.federatedCloud.rawValue:
-            return NSLocalizedString("_remote_", comment: "")
-        case NKShare.ShareType.federatedGroup.rawValue:
-            return NSLocalizedString("_remote_group_", comment: "")
-        case NKShare.ShareType.talkConversation.rawValue:
-            return NSLocalizedString("_conversation_", comment: "")
-        default:
-            return ""
-        }
-    }
-
+    // MARK: - Lifecycle
     override func awakeFromNib() {
         super.awakeFromNib()
 
@@ -123,14 +74,120 @@ class NCShareUserCell: UITableViewCell {
         ])
         avatarButton.showsMenuAsPrimaryAction = true
 
-        labelQuickStatus.textColor = NCBrandColor.shared.customer
-        imageDownArrow.image = utility.loadImage(named: "arrowtriangle.down.circle", colors: [NCBrandColor.shared.customer])
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(tapAvatarImage(_:)))
+        imageItem?.addGestureRecognizer(tapGesture)
+        buttonMenu.setImage(UIImage.init(named: "shareMenu")!.image(color: NCBrandColor.shared.customer, size: 24), for: .normal)
+        setupCellUIAppearance()
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle {
+            setupCellUIAppearance()
+        }
+    }
+
+    // MARK: - Configure
+    func configure(with share: tableShare?, at indexPath: IndexPath, isDirectory: Bool, userId: String) {
+        self.indexPath = indexPath
+        self.tableShare = share
+        self.isDirectory = isDirectory
+        setupCellUI(userId: userId)
+        applyIconsIfNeeded()
+    }
+
+    func refresh(with share: tableShare?, userId: String) {
+        self.tableShare = share
+        setupCellUI(userId: userId)
+        applyIconsIfNeeded()
+    }
+
+    // MARK: - UI Setup
+    
+    private func setupCellUI(userId: String) {
+        guard let tableShare = tableShare else { return }
+
+        labelTitle.text = tableShare.shareWithDisplayname
+
+        let isOwner = tableShare.uidOwner == userId || tableShare.uidFileOwner == userId
+        isUserInteractionEnabled = isOwner
+        buttonMenu.isHidden = !isOwner
+        buttonMenu.accessibilityLabel = NSLocalizedString("_more_", comment: "")
+
+        btnQuickStatus.setTitle("", for: .normal)
+        btnQuickStatus.isEnabled = true
+        btnQuickStatus.accessibilityHint = NSLocalizedString("_user_sharee_footer_", comment: "")
+        btnQuickStatus.contentHorizontalAlignment = .left
+
+        imageExpiredDateSet.isHidden = true
+        imagePasswordSet.isHidden = true
+        
+        setupCellUIAppearance()
+        updatePermissionUI()
+    }
+    
+    private func setupCellUIAppearance() {
+        labelQuickStatus.textColor = NCBrandColor.shared.shareBlueColor
+        labelTitle.textColor = NCBrandColor.shared.label
+        imageRightArrow.image = UIImage(named: "rightArrow")?.image(color: NCBrandColor.shared.shareBlueColor)
+        imageExpiredDateSet.image = UIImage(named: "calenderNew")?.image(color: NCBrandColor.shared.shareBlueColor)
+        imagePasswordSet.image = UIImage(named: "lockNew")?.image(color: NCBrandColor.shared.shareBlueColor)
+        buttonMenu.setImage(NCImageCache.shared.getImageButtonMore().image(color: NCBrandColor.shared.brand, size: 24), for: .normal)
+
+        imagePermissionType.image = imagePermissionType.image?.image(color: NCBrandColor.shared.shareBlueColor)
+        // Permission UI is updated via tableShare didSet or explicit refresh
+    }
+
+    private func updatePermissionUI() {
+        guard let tableShare = tableShare else { return }
+
+        let permissions = NCPermissions()
+
+        if tableShare.permissions == permissions.permissionCreateShare {
+            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_just_upload_", comment: "")
+            imagePermissionType.image = UIImage(named: "upload")?.image(color: NCBrandColor.shared.shareBlueColor)
+        } else if permissions.isAnyPermissionToEdit(tableShare.permissions) {
+            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_edit_", comment: "")
+            imagePermissionType.image = UIImage(named: "editNew")?.image(color: NCBrandColor.shared.shareBlueColor)
+        } else {
+            labelQuickStatus.text = NSLocalizedString("_share_quick_permission_everyone_can_only_view_", comment: "")
+            imagePermissionType.image = UIImage(named: "showPasswordNew")?.image(color: NCBrandColor.shared.shareBlueColor)
+        }
+
+        applyIconsIfNeeded()
+    }
+    
+    // Ensures calendar icon visibility is correctly applied after configure/refresh
+    func applyIconsIfNeeded() {
+        guard let tableShare = tableShare else { return }
+        imagePasswordSet.isHidden = tableShare.password.isEmpty
+        // Show calendar icon when an expiration date is set
+        imageExpiredDateSet.isHidden = (tableShare.expirationDate == nil)
+        // Adjust spacing accordingly
+        leadingContraintofImageRightArrow.constant = (imagePasswordSet.isHidden && imageExpiredDateSet.isHidden) ? 0 : 5
+    }
+
+    private func getTypeString(_ tableShare: tableShareV2) -> String {
+        switch tableShare.shareType {
+        case NKShare.ShareType.federatedCloud.rawValue:
+            return NSLocalizedString("_remote_", comment: "")
+        case NKShare.ShareType.federatedGroup.rawValue:
+            return NSLocalizedString("_remote_group_", comment: "")
+        case NKShare.ShareType.talkConversation.rawValue:
+            return NSLocalizedString("_conversation_", comment: "")
+        default:
+            return ""
+        }
     }
 
     @IBAction func touchUpInsideMenu(_ sender: Any) {
         delegate?.tapMenu(with: tableShare, sender: sender)
     }
 
+    @IBAction func quickStatusClicked(_ sender: Any) {
+        delegate?.tapQuickStatus(with: tableShare, sender: sender)
+    }
+    
     @objc func openQuickStatus(_ sender: UIGestureRecognizer) {
         delegate?.tapQuickStatus(with: tableShare, sender: sender.view ?? sender)
     }
@@ -144,22 +201,34 @@ protocol NCShareUserCellDelegate: AnyObject {
 
 // MARK: - NCSearchUserDropDownCell
 
-class NCSearchUserDropDownCell: DropDownCell {
+class NCSearchUserDropDownCell: DropDownCell {//}, NCCellProtocol {
 
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var imageStatus: UIImageView!
     @IBOutlet weak var status: UILabel!
     @IBOutlet weak var imageShareeType: UIImageView!
-    @IBOutlet weak var centerTitle: NSLayoutConstraint!
+    @IBOutlet weak var centerTitleConstraint: NSLayoutConstraint!
 
-    var user: String = ""
-    var index = IndexPath()
+    private var user: String = ""
+    private var index = IndexPath()
     private let utilityFileSystem = NCUtilityFileSystem()
+
+    var indexPath: IndexPath {
+        get { return index }
+        set { index = newValue }
+    }
+    var avatarImageView: UIImageView? {
+        return imageItem
+    }
+    var fileUser: String? {
+        get { return user }
+        set { user = newValue ?? "" }
+    }
 
     func setupCell(sharee: NKSharee, session: NCSession.Session) {
         let utility = NCUtility()
-        imageItem.image = NCShareCommon.getImageShareType(shareType: sharee.shareType)
-        imageShareeType.image = NCShareCommon.getImageShareType(shareType: sharee.shareType)
+//        imageItem.image = NCShareCommon.getImageShareType(shareType: sharee.shareType)
+        imageShareeType.image = NCShareCommon.getImageShareType(shareType: sharee.shareType, isDropDown: true)
         let status = utility.getUserStatus(userIcon: sharee.userIcon, userStatus: sharee.userStatus, userMessage: sharee.userMessage)
 
         if let statusImage = status.statusImage {
@@ -169,43 +238,10 @@ class NCSearchUserDropDownCell: DropDownCell {
 
         self.status.text = status.statusMessage
         if self.status.text?.count ?? 0 > 0 {
-            centerTitle.constant = -5
+            centerTitleConstraint.constant = -5
         } else {
-            centerTitle.constant = 0
+            centerTitleConstraint.constant = 0
         }
-
-        let fileName = NCSession.shared.getFileName(urlBase: session.urlBase, user: sharee.shareWith)
-        let fileNameLocalPath = self.utilityFileSystem.createServerUrl(serverUrl: utilityFileSystem.directoryUserData, fileName: fileName)
-        if let image = UIImage(contentsOfFile: fileNameLocalPath) {
-            self.imageItem.image = image
-        }
-
-        let user = sharee.shareWith
-        let account = session.account
-
-        Task {
-            let etagResource = await NCManageDatabase.shared.getTableAvatarAsync(fileName: fileName)?.etag
-            await NCTransferCoordinator.shared.start(identifier: fileName,
-                                                     priority: .userInitiated) {
-                let results = await NextcloudKit.shared.downloadAvatarAsync(
-                    user: user,
-                    fileNameLocalPath: fileNameLocalPath,
-                    sizeImage: NCGlobal.shared.avatarSize,
-                    avatarSizeRounded: NCGlobal.shared.avatarSizeRounded,
-                    etagResource: etagResource,
-                    account: account)
-
-                if results.error == .success,
-                   let image = results.imageAvatar,
-                   let etag = results.etag,
-                   etag != etagResource {
-                    await NCManageDatabase.shared.addAvatarAsync(fileName: fileName, etag: etag)
-                    await MainActor.run {
-                        self.imageItem.image = image
-                    }
-                }
-            }
-        }
-
     }
 }
+

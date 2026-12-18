@@ -1,21 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="24506" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
-    <device id="retina6_7" orientation="portrait" appearance="light"/>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="24412" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina4_7" orientation="portrait" appearance="light"/>
     <dependencies>
-        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="24504"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="24405"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
         <capability name="System colors in document resources" minToolsVersion="11.0"/>
         <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
     </dependencies>
     <objects>
         <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner"/>
         <placeholder placeholderIdentifier="IBFirstResponder" id="-2" customClass="UIResponder"/>
-        <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="wbW-yR-MZC" customClass="NCShareHeader" customModule="Nextcloud" customModuleProvider="target">
+        <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="Pqy-KK-hSC" customClass="NCShareHeader" customModule="Nextcloud" customModuleProvider="target">
             <rect key="frame" x="0.0" y="0.0" width="414" height="230"/>
             <subviews>
-                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="cki-Ql-o1I">
+                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="k91-WA-xpZ">
                     <rect key="frame" x="0.0" y="0.0" width="414" height="140"/>
                     <constraints>
-                        <constraint firstAttribute="height" constant="140" id="xTr-ay-Wso"/>
+                        <constraint firstAttribute="height" constant="140" id="aD5-ql-2Qf"/>
                     </constraints>
                 </imageView>
                 <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="750" verticalHuggingPriority="251" horizontalCompressionResistancePriority="250" text="Test" textAlignment="natural" lineBreakMode="middleTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="pu4-Nd-M08" customClass="NCFilenameUILabel" customModule="Nextcloud" customModuleProvider="target">
@@ -30,20 +31,23 @@
                     <color key="textColor" red="0.76862745099999996" green="0.77647058820000003" blue="0.77647058820000003" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                     <nil key="highlightedColor"/>
                 </label>
-                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="directory" translatesAutoresizingMaskIntoConstraints="NO" id="Dkw-QP-be6">
+                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="directory" translatesAutoresizingMaskIntoConstraints="NO" id="cIT-7D-Jgn">
                     <rect key="frame" x="15" y="0.0" width="96" height="96"/>
                     <constraints>
-                        <constraint firstAttribute="height" constant="96" id="TW7-8v-NRJ">
+                        <constraint firstAttribute="width" constant="96" id="UvU-y1-M11">
                             <variation key="heightClass=compact" constant="45"/>
                         </constraint>
-                        <constraint firstAttribute="width" constant="96" id="Vbz-xZ-L5k">
+                        <constraint firstAttribute="height" constant="96" id="yQG-bD-Odt">
                             <variation key="heightClass=compact" constant="45"/>
                         </constraint>
                     </constraints>
                 </imageView>
-                <view contentMode="scaleToFill" verticalHuggingPriority="1000" verticalCompressionResistancePriority="999" translatesAutoresizingMaskIntoConstraints="NO" id="qpa-L5-mof" customClass="TagListView" customModule="TagListView">
+                <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="pU3-C3-eAb" customClass="TagListView" customModule="TagListView">
                     <rect key="frame" x="10" y="195" width="394" height="35"/>
-                    <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                    <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                    <constraints>
+                        <constraint firstAttribute="height" relation="lessThanOrEqual" constant="35" id="Rlp-Gw-KsK"/>
+                    </constraints>
                     <userDefinedRuntimeAttributes>
                         <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
                             <real key="value" value="8"/>
@@ -63,6 +67,7 @@
                     </userDefinedRuntimeAttributes>
                 </view>
             </subviews>
+            <viewLayoutGuide key="safeArea" id="XXF-BJ-uyS"/>
             <constraints>
                 <constraint firstItem="pu4-Nd-M08" firstAttribute="leading" secondItem="wbW-yR-MZC" secondAttribute="leading" constant="16" id="0Uy-ra-MtM"/>
                 <constraint firstItem="qpa-L5-mof" firstAttribute="top" secondItem="VaC-Fz-kHk" secondAttribute="bottom" constant="10" id="9P5-sA-LdV"/>
@@ -87,18 +92,18 @@
             <freeformSimulatedSizeMetrics key="simulatedDestinationMetrics"/>
             <variation key="default">
                 <mask key="constraints">
-                    <exclude reference="eIA-KE-jMG"/>
-                    <exclude reference="knE-ki-nPr"/>
+                    <exclude reference="P9Q-96-kPd"/>
+                    <exclude reference="1p1-Bk-fBB"/>
                 </mask>
             </variation>
             <variation key="heightClass=compact">
                 <mask key="subviews">
-                    <exclude reference="cki-Ql-o1I"/>
-                    <exclude reference="qpa-L5-mof"/>
+                    <exclude reference="k91-WA-xpZ"/>
+                    <exclude reference="pU3-C3-eAb"/>
                 </mask>
                 <mask key="constraints">
-                    <include reference="eIA-KE-jMG"/>
-                    <include reference="knE-ki-nPr"/>
+                    <include reference="P9Q-96-kPd"/>
+                    <include reference="1p1-Bk-fBB"/>
                 </mask>
             </variation>
             <connections>
