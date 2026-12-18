@@ -31,7 +31,9 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
                     }
                 }
             } else {
-                await showInfoBanner(windowScene: windowScene, text: "_e2e_server_disabled_")
+                Task {
+                    await showInfoBanner(windowScene: windowScene, text: "_e2e_server_disabled_")
+                }
                 return
             }
         }
@@ -70,12 +72,11 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
                         for: token)
                 }
             }
-
             if let banner {
                 await banner.dismissAsync(for: token)
             }
 
-            if results.nkError == .success || results.nkError == .cancelled {
+            if results.nkError == .success || results.afError?.isExplicitlyCancelledError ?? false {
                 print("ok")
             } else {
                 await showErrorBanner(windowScene: windowScene, error: results.nkError, context: .download(fileName: metadata.fileNameView))
@@ -83,10 +84,11 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
         }
 
         if metadata.directory {
-            await pushMetadata(metadata)
+            pushMetadata(metadata)
         } else {
-            let image = utility.getImage(ocId: metadata.ocId, etag: metadata.etag, ext: self.global.previewExt1024, userId: metadata.userId, urlBase: metadata.urlBase)
-            let fileExists = utilityFileSystem.fileProviderStorageExists(metadata)
+            Task { @MainActor in
+                let image = utility.getImage(ocId: metadata.ocId, etag: metadata.etag, ext: self.global.previewExt1024, userId: metadata.userId, urlBase: metadata.urlBase)
+                let fileExists = utilityFileSystem.fileProviderStorageExists(metadata)
 
             // --- E2EE -------
             if metadata.isDirectoryE2EE {
@@ -95,7 +97,9 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
                         self.navigationController?.pushViewController(vc, animated: true)
                     }
                 } else {
-                    await downloadFile()
+                    Task {
+                        await showErrorBanner(windowScene: windowScene, text: "_go_online_", errorCode: NCGlobal.shared.errorOfflineNotAllowed)
+                    }
                 }
                 return
             }
@@ -144,13 +148,16 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
         var viewerTransitionSource: NCMediaViewerTransitionSource?
 
         if self.isEditMode {
-            if let index = self.fileSelect.firstIndex(of: metadata.ocId) {
-                self.fileSelect.remove(at: index)
-            } else {
-                self.fileSelect.append(metadata.ocId)
+            if !metadata.e2eEncrypted {
+                if let index = self.fileSelect.firstIndex(of: metadata.ocId) {
+                    self.fileSelect.remove(at: index)
+                } else {
+                    self.fileSelect.append(metadata.ocId)
+                }
+                self.collectionView.reloadItems(at: [indexPath])
+                self.tabBarSelect?.update(fileSelect: self.fileSelect, metadatas: self.getSelectedMetadatas(), userId: metadata.userId)
+                // self.collectionView.reloadSections(IndexSet(integer: indexPath.section))
             }
-            self.collectionView.reloadItems(at: [indexPath])
-            self.tabBarSelect?.update(fileSelect: self.fileSelect, metadatas: self.getSelectedMetadatas(), userId: metadata.userId)
             self.collectionView.collectionViewLayout.invalidateLayout()
             return
         }
@@ -188,7 +195,7 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
         return UIContextMenuConfiguration(identifier: identifier, previewProvider: {
             return nil
         }, actionProvider: { _ in
-            let contextMenu = NCContextMenuMain(metadata: metadata.detachedCopy(), viewController: self, controller: self.controller, sender: cell)
+            let contextMenu = NCContextMenu(metadata: metadata.detachedCopy(), viewController: self, sceneIdentifier: self.sceneIdentifier, sender: cell)
             return contextMenu.viewMenu()
         })
     }
