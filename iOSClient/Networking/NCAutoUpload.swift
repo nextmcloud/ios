@@ -80,7 +80,7 @@ class NCAutoUpload: NSObject {
                                        subtitle: "_creating_db_photo_progress_",
                                        systemImage: "photo.on.rectangle.angled",
                                        imageAnimation: .bounce,
-                                       imageColor: .systemBlue,
+                                       imageColor: NCBrandColor.shared.customer,
                                        autoDismissAfter: 0,
                                        swipeToDismiss: false
         )
@@ -102,6 +102,7 @@ class NCAutoUpload: NSObject {
     private func uploadAssets(controller: NCMainTabBarController?,
                               tblAccount: tableAccount,
                               assets: [PHAsset],
+                              fileNames: [String],
                               filterExistingQueue: Bool) async -> Int {
         let capabilities = await NKCapabilities.shared.getCapabilities(for: tblAccount.account)
         let autoMkcol = NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v33)
