@@ -23,7 +23,12 @@ class NCMedia: UIViewController {
     let networking = NCNetworking.shared
     var dataSource = NCMediaDataSource()
     var isEditMode = false
-    var fileSelect: [String] = []
+    weak var selectionDelegate: NCMediaSelectionDelegate?
+    var fileSelect: [String] = [] {
+        didSet {
+            selectionDelegate?.didUpdateSelection(files: fileSelect)
+        }
+    }
     var filter: NCMediaFilter = .all
     private var preferredDateSort: NCMediaNetwork.DateSort = .captured
     var supportsCaptureDateSort: Bool {
@@ -35,6 +40,15 @@ class NCMedia: UIViewController {
     var dateSort: NCMediaNetwork.DateSort {
         supportsCaptureDateSort ? preferredDateSort : .modified
     }
+    var filesExists: ThreadSafeArray<String> = ThreadSafeArray()
+    var ocIdDoNotExists: ThreadSafeArray<String> = ThreadSafeArray()
+    var searchMediaInProgress: Bool = false
+    private var didCompleteInitialPreload = false
+    private var explicitPreloadTask: Task<Void, Never>?
+    var attributesZoomIn: UIMenuElement.Attributes = []
+    var attributesZoomOut: UIMenuElement.Attributes = []
+    var showOnlyImages = false
+    var showOnlyVideos = false
     var timeIntervalSearchNewMedia: TimeInterval = 2.0
     var timerSearchNewMedia: Timer?
     let livePhotoImage = NCUtility().loadImage(named: "livephoto", colors: [.white])
@@ -48,6 +62,13 @@ class NCMedia: UIViewController {
     }
     let columnsPinchTransition = NCColumnsPinchTransition()
     var numberOfColumns: Int = 0
+    var loadingTask: Task<Void, any Error>?
+    var mediaCommandView: NCMediaCommandView?
+    var activeAccount = tableAccount()
+    var lastContentOffsetY: CGFloat = 0
+    let maxImageGrid: CGFloat = 7
+    var hiddenCellMetadats: ThreadSafeArray<String> = ThreadSafeArray()
+    var isInGeneralPhotosSelectionContext: Bool = false
     var imageLoadingTasks: [String: Task<Void, Never>] = [:]
     let debouncerLoadDataSource = NCDebouncer(delay: .seconds(3), maxEventCount: 10)
     let debouncerSearch = NCDebouncer(delay: .seconds(2), maxEventCount: 10)
@@ -191,8 +212,27 @@ class NCMedia: UIViewController {
         layoutType = mediaLayout.layout
         preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .captured
 
+        titleDate.text = ""
+        titleDate.isHidden = true
+        isEditMode = isInGeneralPhotosSelectionContext
+
+        // Gradient Layer
+        gradientLayer.startPoint = CGPoint(x: 0, y: 0)
+        gradientLayer.endPoint = CGPoint(x: 0, y: 1)
+        gradientLayer.colors = [
+            UIColor.black.withAlphaComponent(0.55).cgColor,
+            UIColor.black.withAlphaComponent(0.40).cgColor,
+            UIColor.black.withAlphaComponent(0.25).cgColor,
+            UIColor.black.withAlphaComponent(0.15).cgColor,
+            UIColor.black.withAlphaComponent(0.08).cgColor,
+            UIColor.black.withAlphaComponent(0.04).cgColor,
+            UIColor.black.withAlphaComponent(0.015).cgColor,
+            UIColor.clear.cgColor
+        ]
+
         navigationItem.leftItemsSupplementBackButton = true
         navigationItem.leftBarButtonItem = nil
+//        navigationController?.title = "Media"
 
         pinchGesture = UIPinchGestureRecognizer(target: self, action: #selector(handlePinchGesture(_:)))
         collectionView.addGestureRecognizer(pinchGesture)
@@ -256,6 +296,10 @@ class NCMedia: UIViewController {
                 await self.networkRemoveAll()
             }
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(fileExists(_:)), name: NSNotification.Name(rawValue: global.notificationCenterFileExists), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(deleteFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterDeleteFile), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(reloadDataSource(_:)), name: NSNotification.Name(rawValue: global.notificationCenterReloadDataSource), object: nil)
+
         notificationObservers = [changeUserObserver, backgroundObserver]
     }
 
@@ -315,6 +359,9 @@ class NCMedia: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
+        // Re-evaluate in-app messages after viewDidAppear
+        MoEngageAnalytics.shared.displayInAppNotificationSafely(reason: "viewDidAppear")
+
         NotificationCenter.default.addObserver(self, selector: #selector(enterForeground(_:)), name: UIApplication.willEnterForegroundNotification, object: nil)
 
         Task { [weak self] in
@@ -356,6 +403,18 @@ class NCMedia: UIViewController {
         super.viewDidLayoutSubviews()
 
         updateVisibleDateRange()
+        setTitleDate()
+        gradientLayer.frame = gradientView.bounds
+    }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        if traitCollection.userInterfaceStyle == .dark {
+            return .lightContent
+        } else if isTop {
+            return .darkContent
+        } else {
+            return .lightContent
+        }
     }
 
     // MARK: - Timer search media
@@ -410,6 +469,58 @@ class NCMedia: UIViewController {
         searchNewMedia()
     }
 
+    @objc func fileExists(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let ocId = userInfo["ocId"] as? String,
+              let fileExists = userInfo["fileExists"] as? Bool
+        else {
+            return
+        }
+
+        filesExists.append(ocId)
+        if !fileExists {
+            ocIdDoNotExists.append(ocId)
+        }
+
+        if NCNetworking.shared.fileExistsQueue.operationCount == 0,
+           !ocIdDoNotExists.isEmpty,
+           let ocIdDoNotExists = self.ocIdDoNotExists.getArray() {
+            dataSource.removeMetadata(ocIdDoNotExists)
+            database.deleteMetadataOcIds(ocIdDoNotExists)
+            self.ocIdDoNotExists.removeAll()
+            collectionViewReloadData()
+        }
+    }
+
+    @objc func copyMoveFile(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let dragDrop = userInfo["dragdrop"] as? Bool,
+              dragDrop else { return }
+
+        setEditMode(false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            Task {
+                await self.loadDataSource()
+                await self.searchMediaUI()
+            }
+        }
+    }
+
+    func buildMediaPhotoVideo(columnCount: Int) {
+        var pointSize: CGFloat = 0
+        switch columnCount {
+        case 0...1: pointSize = 60
+        case 2...3: pointSize = 30
+        case 4...5: pointSize = 25
+        default: pointSize = 20
+        }
+        if let image = UIImage(systemName: "photo.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize))?.withTintColor(.systemGray4, renderingMode: .alwaysOriginal) {
+            photoImage = image
+        }
+        if let image = UIImage(systemName: "video.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize))?.withTintColor(.systemGray4, renderingMode: .alwaysOriginal) {
+            videoImage = image
+        }
+    }
     @MainActor
     func updateImageCacheWindow(force: Bool = false) {
         guard !dataSource.compactMetadatas.isEmpty else {
@@ -459,5 +570,44 @@ class NCMedia: UIViewController {
         hostingController.navigationItem.largeTitleDisplayMode = .never
         hostingController.view.tintColor = NCBrandColor.shared.getElement(account: account)
         navigationController?.pushViewController(hostingController, animated: true)
+    }
+
+    // MARK: - Command
+
+    func setupMediaCommandView() {
+        mediaCommandView?.title.text = ""
+        mediaCommandView = Bundle.main.loadNibNamed("NCMediaCommandView", owner: self, options: nil)?.first as? NCMediaCommandView
+        self.view.addSubview(mediaCommandView!)
+        mediaCommandView?.mediaView = self
+        mediaCommandView?.collapseControlButtonView(true)
+        mediaCommandView?.translatesAutoresizingMaskIntoConstraints = false
+        mediaCommandView?.topAnchor.constraint(equalTo: view.topAnchor, constant: 0).isActive = true
+        mediaCommandView?.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 0).isActive = true
+        mediaCommandView?.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: 0).isActive = true
+        mediaCommandView?.heightAnchor.constraint(equalToConstant: 150).isActive = true
+        self.updateMediaControlVisibility()
+    }
+
+    private func setupForGeneralPhotosSelection() {
+        if isInGeneralPhotosSelectionContext {
+            gradientViewHeightContsraint.constant = 0
+            mediaCommandView?.setupForGeneralPhotosSelection()
+            isEditMode = true
+        }
+    }
+
+    func updateMediaControlVisibility() {
+        if let metadatas = self.metadatas, metadatas.isEmpty {
+            if !self.showOnlyImages && !self.showOnlyVideos {
+                self.mediaCommandView?.toggleEmptyView(isEmpty: true)
+                self.mediaCommandView?.isHidden = false
+            } else {
+                self.mediaCommandView?.toggleEmptyView(isEmpty: true)
+                self.mediaCommandView?.isHidden = false
+            }
+        } else {
+            self.mediaCommandView?.toggleEmptyView(isEmpty: false)
+            self.mediaCommandView?.isHidden = false
+        }
     }
 }

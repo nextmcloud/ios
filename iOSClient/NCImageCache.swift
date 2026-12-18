@@ -127,31 +127,35 @@ final class NCImageCache: @unchecked Sendable {
     // MARK: -
 
     func getImageFile(colors: [UIColor] = [NCBrandColor.shared.iconImageColor2]) -> UIImage {
-        utility.loadImage(named: "doc", colors: colors)
+        return utility.loadImage(named: "file", colors: colors, size: 24)
     }
 
-    func getImageShared(colors: [UIColor] = NCBrandColor.shared.iconImageMultiColors) -> UIImage {
-        utility.loadImage(named: "person.fill.badge.plus", colors: colors)
+    func getImageShared(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
+        return utility.loadImage(named: "share", colors: colors, size: 24)
     }
 
-    func getImageCanShare(colors: [UIColor] = NCBrandColor.shared.iconImageMultiColors) -> UIImage {
-        utility.loadImage(named: "person.fill.badge.plus", colors: colors)
+    func getImageCanShare(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
+        return utility.loadImage(named: "share", colors: colors, size: 24)
     }
 
     func getImageShareByLink(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
-        utility.loadImage(named: "link", colors: colors)
+        return utility.loadImage(named: "share", colors: colors, size: 24)
+    }
+
+    func getImageSharedWithMe(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
+        return utility.loadImage(named: "cloudUpload", colors: [NCBrandColor.shared.nmcIconSharedWithMe], size: 24)
     }
 
     func getImageFavorite(colors: [UIColor] = [NCBrandColor.shared.yellowFavorite]) -> UIImage {
-        utility.loadImage(named: "star.fill", colors: colors)
+        return utility.loadImage(named: "star.fill", colors: colors, size: 24)
     }
 
     func getImageOfflineFlag(colors: [UIColor] = [.systemGreen]) -> UIImage {
-        utility.loadImage(named: "arrow.down.circle.fill", colors: colors)
+        return utility.loadImage(named: "arrow.down.circle.fill", colors: colors, size: 24)
     }
 
     func getImageLocal(colors: [UIColor] = [.systemGreen]) -> UIImage {
-        utility.loadImage(named: "checkmark.circle.fill", colors: colors)
+        return utility.loadImage(named: "checkmark.circle.fill", colors: colors, size: 24)
     }
 
     func getImageCheckedYes(color: UIColor) -> UIImage? {
@@ -166,44 +170,52 @@ final class NCImageCache: @unchecked Sendable {
         return UIImage(systemName: "circle", withConfiguration: config)
     }
 
+    func getImageCheckedYes(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
+        return UIImage(named: "checkedYes")!
+    }
+
+    func getImageCheckedNo(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
+        return utility.loadImage(named: "circle", colors: colors, size: 24)
+    }
+
     func getImageButtonMore(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
-        utility.loadImage(named: "ellipsis", colors: colors)
+        return UIImage(named: "more")!.image(color: .systemGray, size: 24)
     }
 
     func getImageButtonStop(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
-        utility.loadImage(named: "stop.circle", colors: colors)
+        return utility.loadImage(named: "stop.circle", colors: colors)
     }
 
     func getImageButtonMoreLock(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
-        utility.loadImage(named: "lock.fill", colors: colors)
+        return utility.loadImage(named: "lock.fill", colors: colors)
     }
 
-    func getFolder(account: String) -> UIImage {
-        UIImage(named: "folder")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolder() -> UIImage {
+        return UIImage(named: "folder")!
     }
 
-    func getFolderEncrypted(account: String) -> UIImage {
-        UIImage(named: "folderEncrypted")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderEncrypted() -> UIImage {
+        return UIImage(named: "folderEncrypted")!
     }
 
-    func getFolderSharedWithMe(account: String) -> UIImage {
-        UIImage(named: "folder_shared_with_me")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderSharedWithMe() -> UIImage {
+        return UIImage(named: "folder_shared_with_me")!
     }
 
-    func getFolderPublic(account: String) -> UIImage {
-        UIImage(named: "folder_public")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderPublic() -> UIImage {
+        return UIImage(named: "folder_public")!
     }
 
-    func getFolderGroup(account: String) -> UIImage {
-        UIImage(named: "folder_group")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderGroup() -> UIImage {
+        return UIImage(named: "folder_group")!
     }
 
-    func getFolderExternal(account: String) -> UIImage {
-        UIImage(named: "folder_external")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderExternal() -> UIImage {
+        return UIImage(named: "folder_external")!
     }
 
-    func getFolderAutomaticUpload(account: String) -> UIImage {
-        UIImage(named: "folderAutomaticUpload")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderAutomaticUpload() -> UIImage {
+        return UIImage(named: "folderAutomaticUpload")!
     }
 }
 
