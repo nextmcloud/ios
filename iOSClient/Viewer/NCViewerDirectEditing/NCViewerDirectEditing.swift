@@ -70,11 +70,7 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
     let utilityFileSystem = NCUtilityFileSystem()
     let database = NCManageDatabase.shared
     let global = NCGlobal.shared
-
-    @MainActor
-    var session: NCSession.Session {
-        NCSession.shared.getSession(account: metadata.account)
-    }
+    var items: [UIBarButtonItem] = []
 
     @MainActor
     var controller: NCMainTabBarController? {
@@ -87,27 +83,8 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
 
     // MARK: - View Life Cycle
 
-    init?(coder: NSCoder, link: String, editor: String, userAgent: String, metadata: tableMetadata, imageIcon: UIImage?) {
-        guard !link.isEmpty,
-              !editor.isEmpty,
-              !userAgent.isEmpty else {
-            return nil
-        }
-
-        self.link = link
-        self.editor = editor
-        self.userAgent = userAgent
-        self.metadata = metadata
-        self.imageIcon = imageIcon
-
-        super.init(coder: coder)
-    }
-
-    @available(*, unavailable, message: "Use the dependency initializer")
     required init?(coder: NSCoder) {
-        fatalError(
-            "Use init(coder:link:editor:userAgent:metadata:imageIcon:)"
-        )
+        super.init(coder: coder)
     }
 
     override func viewDidLoad() {
@@ -139,6 +116,12 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
         )
         navigationItem.trailingItemGroups = [group]
         navigationItem.leftBarButtonItems = nil
+//        if editor == "nextcloud text" {
+//            navigationItem.hidesBackButton = true
+//        }
+        navigationController?.navigationBar.prefersLargeTitles = false
+        navigationItem.title = metadata.fileNameView
+        
 
         if editor == global.editorText {
             let backButton = UIBarButtonItem(
@@ -152,7 +135,7 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             navigationItem.leftBarButtonItem = backButton
         }
 
-        // Prevent back navigation gesture of iOS >= 26 as that can cause unintended swipe backs
+        // Prevent back navigation gesture of iOS/iPadOS >= 26 as that will interfere with the possibility to mark text in onlyoffice
         if #available(iOS 26.0, *) {
             navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = false
         }
@@ -160,11 +143,8 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
         let config = WKWebViewConfiguration()
         config.websiteDataStore = WKWebsiteDataStore.nonPersistent()
         let contentController = config.userContentController
-        contentController.add(self, name: directEditingMobileInterface)
-        if editor == global.editorCollabora {
-            contentController.add(self, name: richDocumentsMobileInterface)
-        }
-        if editor == global.editorEuroOffice {
+        contentController.add(self, name: "DirectEditingMobileInterface")
+        if editor == "onlyoffice" {
             let dropSharedWorkersScript = WKUserScript(source: "delete window.SharedWorker;", injectionTime: WKUserScriptInjectionTime.atDocumentStart, forMainFrameOnly: false)
             config.userContentController.addUserScript(dropSharedWorkersScript)
         }
@@ -177,7 +157,6 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.scrollView.isScrollEnabled = false
-        webView.customUserAgent = userAgent
         view.addSubview(webView)
 
         webView.translatesAutoresizingMaskIntoConstraints = false
@@ -191,6 +170,12 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             foldedBottomConstraint = webView.bottomAnchor.constraint(equalTo: view.topAnchor)
             configureFoldSeparator()
         }
+
+        if editor == "onlyoffice" {
+            webView.customUserAgent = utility.getCustomUserAgentOnlyOffice()
+        } else if editor == "nextcloud text" {
+            webView.customUserAgent = utility.getCustomUserAgentNCText()
+        } // else: use default
 
         if let url = URL(string: link) {
             var request = URLRequest(url: url)
@@ -329,6 +314,8 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
         Task {
             await NCNetworking.shared.transferDispatcher.addDelegate(self)
         }
+
+        NCActivityIndicator.shared.start(backgroundView: view)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -364,6 +351,9 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             name: NSNotification.Name(rawValue: global.notificationCenterRichdocumentGrabFocus),
             object: nil
         )
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: directEditingMobileInterface)
+        NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardDidShowNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
     }
 
     private func viewUnload() {
@@ -633,7 +623,19 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
                     self.documentController?.presentOptionsMenu(from: .zero, in: self.view, animated: true)
                 }
             }
-        )
+
+            if message.body as? String == "loading" {
+                print("loading")
+            }
+
+            if message.body as? String == "loaded" {
+                print("loaded")
+            }
+
+            if message.body as? String == "paste" {
+                self.paste(self)
+            }
+        }
     }
 
     // MARK: -
@@ -669,14 +671,6 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             didFinishEditorNavigation = true
             view.setNeedsLayout()
         }
-    }
-
-    public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
-        NCActivityIndicator.shared.stop()
-    }
-
-    public func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
-        NCActivityIndicator.shared.stop()
     }
 
     public func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
@@ -753,7 +747,7 @@ extension NCViewerDirectEditing: NCTransferDelegate {
 
     func transferProgressDidUpdate(progress: Float, totalBytes: Int64, totalBytesExpected: Int64, fileName: String, serverUrl: String) { }
 
-    func transferChange(networkingStatus: String,
+    func transferChange(status: String,
                         account: String,
                         fileName: String,
                         serverUrl: String,

@@ -6,7 +6,7 @@ import Foundation
 import UIKit
 import Accelerate
 
-extension UIImage {
+extension UIImage: @unchecked Sendable  {
     /// Returns a raster-resized copy of the image at the specified size,
     /// preserving the original scale and renderingMode.
     ///
@@ -173,6 +173,17 @@ extension UIImage {
     ///   - scale: The number of pixels per point
     /// - Returns: The thumbnail, if successful
     static func thumbnail(imageAt imageURL: URL, to pointSize: CGSize, scale: CGFloat) -> UIImage? {
+        downsample(imageAt: imageURL, to: pointSize, scale: scale)
+    }
+
+    /// - Parameters:
+    ///   - imageURL: The URL path of the image
+    ///   - pointSize: The target point size
+    ///   - scale: The number of pixels per point
+    /// - Returns: The downsampled image, if successful
+    static func downsample(imageAt imageURL: URL, to pointSize: CGSize, scale: CGFloat = UIScreen.main.scale) -> UIImage? {
+
+        // Create an CGImageSource that represent an image
         let imageSourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let imageSource = CGImageSourceCreateWithURL(imageURL as CFURL, imageSourceOptions) else { return nil }
         return thumbnail(from: imageSource, to: pointSize, scale: scale)
