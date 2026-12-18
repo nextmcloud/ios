@@ -9,9 +9,11 @@ import RealmSwift
 
 protocol NCGridCellDelegate: AnyObject {
     func openContextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any)
+    func onMenuIntent(with metadata: tableMetadata?)
+    func openContextMenu(with metadata: tableMetadata?, button: UIButton, sender: Any)
 }
 
-class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
+class NCGridCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMainProtocol {
     @IBOutlet weak var imageItem: UIImageView!
     @IBOutlet weak var imageSelect: UIImageView!
     @IBOutlet weak var imageStatus: UIImageView!
@@ -23,13 +25,16 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
     @IBOutlet weak var labelSubinfo: UILabel!
     @IBOutlet private weak var titleHeightConstraint: NSLayoutConstraint!
     @IBOutlet private weak var textAreaHeightConstraint: NSLayoutConstraint!
+    @IBOutlet weak var labelExtension: UILabel!
 
     @IBOutlet weak var buttonMore: NCMenuButton!
+
 
     @IBOutlet weak var imageVisualEffect: UIVisualEffectView!
     @IBOutlet weak var iconsStackView: UIStackView!
 
     weak var delegate: NCGridCellDelegate?
+    fileprivate var allowSelectionOverride: Bool?
 
     // Cell Protocol
     var metadata: tableMetadata? {
@@ -85,6 +90,7 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
         super.prepareForReuse()
 
         initCell()
+        allowSelectionOverride = nil
     }
 
     func initCell() {
@@ -100,6 +106,8 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
         imageStatus.image = nil
         imageFavorite.image = nil
         imageLocal.image = nil
+        imageSelect.isHidden = true
+        imageSelect.image = nil
 
         iconsStackView.addBlurBackground(style: .systemMaterial)
         iconsStackView.layer.cornerRadius = 8
@@ -113,6 +121,9 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
 
         buttonMore.menu = nil
         buttonMore.showsMenuAsPrimaryAction = true
+
+        contentView.bringSubviewToFront(buttonMore)
+
 
         // Dynamic Type Font Configuration
         //
@@ -145,6 +156,12 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
         labelTitle.adjustsFontForContentSizeCategory = true
         setNeedsUpdateConstraints()
 
+        labelExtension.text = ""
+        labelExtension.isHidden = true
+        labelExtension.font = .callout()
+        labelExtension.adjustsFontForContentSizeCategory = true
+
+
         labelInfo.text = ""
         labelInfo.font = .footnote()
         labelInfo.adjustsFontForContentSizeCategory = true
@@ -167,6 +184,13 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
     }
 
     func selected(_ status: Bool, isEditMode: Bool, color: UIColor) {
+        // Determine allowance from override set by data source (defaults to true if not provided)
+        let allowSelection = allowSelectionOverride ?? true
+
+        // Hide selection control for disallowed items; otherwise show only in edit mode
+        imageSelect.isHidden = allowSelection ? !isEditMode : true
+
+        // Buttons visibility respects edit mode
         if isEditMode {
             buttonMore.isHidden = true
             accessibilityCustomActions = nil
@@ -174,9 +198,15 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
             buttonMore.isHidden = false
         }
 
-        imageVisualEffect.alpha = status ? 1 : 0
-        imageSelect.alpha = status ? 1 : 0
-        imageSelect.image = NCImageCache.shared.getImageCheckedYes(color: color)
+        // Selected state visuals: only apply when selection is allowed and in edit mode
+        if status && allowSelection && isEditMode {
+            imageSelect.image = NCImageCache.shared.getImageCheckedYes(color: color)
+            imageVisualEffect.isHidden = false
+        } else {
+            imageSelect.image = NCImageCache.shared.getImageCheckedNo(color: color)
+            backgroundView = nil
+            imageVisualEffect.isHidden = true
+        }
     }
 
     func writeInfoDateSize(date: NSDate, size: Int64) {
@@ -248,6 +278,7 @@ extension NCCollectionViewCommon {
         var isShare = false
         var isMounted = false
         var a11yValues: [String] = []
+//        let existsImagePreview = utilityFileSystem.fileProviderStorageImageExists(metadata.ocId, etag: metadata.etag, userId: metadata.userId, urlBase: metadata.urlBase)
 
         // CONTENT MODE
         cell.previewImg?.layer.borderWidth = 0
@@ -318,12 +349,14 @@ extension NCCollectionViewCommon {
             cell.imageLocal.image = nil
         }
 
+        // Set override for selection allowance based on E2EE encryption
+        cell.allowSelectionOverride = !metadata.e2eEncrypted
+
         // Edit mode
-        if fileSelect.contains(metadata.ocId) {
-            cell.selected(true, isEditMode: isEditMode, color: NCBrandColor.shared.getElement(account: session.account))
+        let isSelected = (cell.allowSelectionOverride ?? true) && fileSelect.contains(metadata.ocId)
+        cell.selected(isSelected, isEditMode: isEditMode, color: NCBrandColor.shared.getElement(account: session.account))
+        if isSelected {
             a11yValues.append(NSLocalizedString("_selected_", comment: ""))
-        } else {
-            cell.selected(false, isEditMode: isEditMode, color: NCBrandColor.shared.getElement(account: session.account))
         }
 
         // Accessibility
