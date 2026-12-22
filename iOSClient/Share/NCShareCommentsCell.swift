@@ -36,7 +36,11 @@ class NCShareCommentsCell: UITableViewCell {
     override func awakeFromNib() {
         super.awakeFromNib()
 
-        avatarButton = NCMenuButton(type: .system)
+        buttonMenu.showsMenuAsPrimaryAction = true
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(tapAvatarImage(_:)))
+        imageItem?.addGestureRecognizer(tapGesture)
+
+        avatarButton = UIButton(type: .system)
         avatarButton.translatesAutoresizingMaskIntoConstraints = false
         avatarButton.backgroundColor = .clear
         contentView.addSubview(avatarButton)
