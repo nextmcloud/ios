@@ -10,6 +10,7 @@ import EasyTipView
 import LucidBanner
 
 class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, UIGestureRecognizerDelegate, UISearchResultsUpdating, UISearchControllerDelegate, UISearchBarDelegate, UIAdaptivePresentationControllerDelegate, UIContextMenuInteractionDelegate {
+//class NCCollectionViewCommon: UIViewController, UIGestureRecognizerDelegate, UISearchResultsUpdating, UISearchControllerDelegate, UISearchBarDelegate, NCListCellDelegate, NCGridCellDelegate, NCPhotoCellDelegate, NCSectionHeaderMenuDelegate, NCSectionFooterDelegate, NCSectionFirstHeaderEmptyDataDelegate, NCAccountSettingsModelDelegate, UIAdaptivePresentationControllerDelegate, UIContextMenuInteractionDelegate, NCEmptyDataSetDelegate {
 
     @IBOutlet weak var collectionView: UICollectionView!
 
@@ -28,12 +29,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     internal var autoUploadFileName = ""
     internal var autoUploadDirectory = ""
     internal let refreshControl = UIRefreshControl()
-    internal lazy var serverDataActivityIndicator: UIActivityIndicatorView = {
-        let indicator = UIActivityIndicatorView(style: .medium)
-        indicator.hidesWhenStopped = true
-        return indicator
-    }()
-    internal lazy var serverDataActivityBarButtonItem = UIBarButtonItem(customView: serverDataActivityIndicator)
     internal var searchController: UISearchController?
     internal var backgroundImageView = UIImageView()
     internal var serverUrl: String = ""
@@ -41,14 +36,7 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     // whether the displayed folder is E2EE; refreshed on each collection view data-source pass
     internal var isCurrentDirectoryE2EE = false
     // whether the displayed E2EE folder was decoded with active or archived keys
-    internal var endToEndKeySetAccess: NCEndToEndKeySetAccess = .unavailable {
-        didSet {
-            guard endToEndKeySetAccess != oldValue else {
-                return
-            }
-            updateReadOnlyIndicator(announce: !oldValue.isReadOnly)
-        }
-    }
+    internal var endToEndKeySetAccess: NCEndToEndKeySetAccess = .unavailable
     internal var fileSelect: [String] = []
     internal var metadataFolder: tableMetadata?
     internal var richWorkspaceText: String?
@@ -83,8 +71,7 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     // Search
     //
     internal var isSearchingMode: Bool = false
-    internal var activeSearchID: UUID?
-    internal var completedSearchText: String?
+    internal var networkSearchInProgress: Bool = false
     internal var searchOperationHandle = NKOperationHandle()
     internal var searchTask: URLSessionTask?
     internal var searchResultText: String?
@@ -102,18 +89,49 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     internal var emptyImageColors: [UIColor]?
     internal var emptyTitle: String = ""
 
+    let maxImageGrid: CGFloat = 7
+    var headerMenu: NCSectionHeaderMenu?
+    var headerMenuTransferView = false
+    var headerMenuButtonsView: Bool = true
+    var headerRichWorkspaceDisable: Bool = false
+    
+    var groupByField = "name"
+
+    var emptyImage: UIImage?
+
+    let maxImageGrid: CGFloat = 7
+    var headerMenu: NCSectionHeaderMenu?
+    var headerMenuTransferView = false
+    var headerMenuButtonsView: Bool = true
+    var headerRichWorkspaceDisable: Bool = false
+    
+    var groupByField = "name"
+
+    var emptyImage: UIImage?
+
     internal var emptyDescription: String = ""
     internal var emptyDataPortaitOffset: CGFloat = 0
     internal var emptyDataLandscapeOffset: CGFloat = -20
 
-    internal let columnsPinchTransition = NCColumnsPinchTransition()
+    internal var lastScale: CGFloat = 1.0
+    internal var currentScale: CGFloat = 1.0
     internal var maxColumns: Int {
-        max(1, Int(collectionView.bounds.width / 55))
-    }
-    internal var numberOfColumns: Int = 0
+        let screenWidth = min(UIScreen.main.bounds.width, UIScreen.main.bounds.height)
+        let column = Int(screenWidth / 55)
 
-    internal let heightHeaderRecommendations: CGFloat = 160
-    internal let heightHeaderSection: CGFloat = 30
+        return column
+    }
+    internal var transitionColumns = false
+    internal var numberOfColumns: Int = 0
+    internal var lastNumberOfColumns: Int = 0
+
+    var isTransitioning: Bool = false
+    var selectableDataSource: [RealmSwiftObject] { dataSource.getMetadataSourceForAllSections() }
+    var pushed: Bool = false
+    var emptyDataSet: NCEmptyDataSet?
+    
+    let heightHeaderRecommendations: CGFloat = 160
+    let heightHeaderSection: CGFloat = 30
 
     internal var isLayoutPhoto: Bool {
         layoutForView?.layout == global.layoutPhotoRatio || layoutForView?.layout == global.layoutPhotoSquare
@@ -203,12 +221,15 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         self.navigationController?.presentationController?.delegate = self
         collectionView.alwaysBounceVertical = true
         collectionView.accessibilityIdentifier = "NCCollectionViewCommon"
+        collectionView.hideTopScrollEdgeEffect()
 
         view.backgroundColor = .systemBackground
         collectionView.backgroundColor = .systemBackground
         refreshControl.tintColor = .clear
         definesPresentationContext = true
-
+        listLayout = NCListLayout()
+        gridLayout = NCGridLayout()
+        
         if enableSearchBar {
             searchController = UISearchController(searchResultsController: nil)
             searchController?.searchResultsUpdater = self
@@ -222,6 +243,7 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
             navigationItem.searchController = searchController
             navigationItem.hidesSearchBarWhenScrolling = false
             navigationItem.preferredSearchBarPlacement = .inline
+            navigationItem.backBarButtonItem = UIBarButtonItem(title: NSLocalizedString("_back_", comment: ""), style: .plain, target: nil, action: nil)
         }
 
         let interaction = UIEditMenuInteraction(delegate: self)
@@ -235,12 +257,8 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         collectionView.register(UINib(nibName: "NCTransferCell", bundle: nil), forCellWithReuseIdentifier: "transferCell")
 
         // Header
-        collectionView.register(UINib(nibName: "NCSectionFirstHeader", bundle: nil), forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "sectionFirstHeader")
-        collectionView.register(UINib(nibName: "NCSectionFirstHeader", bundle: nil), forSupplementaryViewOfKind: mediaSectionHeader, withReuseIdentifier: "sectionFirstHeader")
+        collectionView.register(UINib(nibName: "NCSectionHeaderMenu", bundle: nil), forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "sectionHeaderMenu")
         collectionView.register(UINib(nibName: "NCSectionHeader", bundle: nil), forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "sectionHeader")
-        collectionView.register(UINib(nibName: "NCSectionHeader", bundle: nil), forSupplementaryViewOfKind: mediaSectionHeader, withReuseIdentifier: "sectionHeader")
-        collectionView.register(UINib(nibName: "NCSectionFirstHeaderEmptyData", bundle: nil), forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "sectionFirstHeaderEmptyData")
-        collectionView.register(UINib(nibName: "NCSectionFirstHeaderEmptyData", bundle: nil), forSupplementaryViewOfKind: mediaSectionHeader, withReuseIdentifier: "sectionFirstHeaderEmptyData")
 
         // Footer
         collectionView.register(UINib(nibName: "NCSectionFooter", bundle: nil), forSupplementaryViewOfKind: UICollectionView.elementKindSectionFooter, withReuseIdentifier: "sectionFooter")
@@ -254,8 +272,16 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
 
                 // Stop the refresh control after data is loaded
                 self.refreshControl.endRefreshing()
+
+                // Wait 1.5 seconds before resetting the button alpha
+                try? await Task.sleep(for: .seconds(1.5))
+                // (+)
+                self.mainNavigationController?.menuPlus?.resetPlusButtonAlpha()
             }
         }
+        
+        // Empty
+        emptyDataSet = NCEmptyDataSet(view: collectionView, offset: getHeaderHeight(), delegate: self)
 
         let longPressedGesture = UILongPressGestureRecognizer(target: self, action: #selector(longPressCollecationView(_:)))
         longPressedGesture.minimumPressDuration = 0.5
@@ -273,6 +299,14 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
 
         let dropInteraction = UIDropInteraction(delegate: self)
         self.navigationController?.navigationItem.leftBarButtonItems?.first?.customView?.addInteraction(dropInteraction)
+        
+        if(!UserDefaults.standard.bool(forKey: "isInitialPrivacySettingsShowed") || isApplicationUpdated()){
+            redirectToPrivacyViewController()
+            
+            //set current app version
+            let appVersion = Bundle.main.infoDictionary?["CFBundleInfoDictionaryVersion"] as? String
+            UserDefaults.standard.set(appVersion, forKey: "CurrentAppVersion")
+        }
 
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (view: NCCollectionViewCommon, _) in
             guard let self else { return }
@@ -288,13 +322,9 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
             }
         }
 
-        // A reload recreates the cells and would close a menu the user has open:
-        // hold reloads back while any menu is open.
-        for name in [NCMenuPresentationMonitor.menuWillShowNotification, NCMenuPresentationMonitor.menuDidHideNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    await self?.syncReloadDataWithOpenMenus()
-                }
+        NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: self.global.notificationCenterUserInteractionMonitor), object: nil, queue: .main) { _ in
+            Task {
+                await self.debouncerReloadData.resume()
             }
         }
 
@@ -328,7 +358,11 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
             navigationController?.navigationBar.topItem?.title = titlePreviusFolder
         }
         navigationItem.title = titleCurrentFolder
-        updateReadOnlyIndicator(announce: false)
+        navigationController?.setNavigationBarAppearance()
+        navigationController?.navigationBar.prefersLargeTitles = true
+        navigationController?.setNavigationBarHidden(false, animated: true)
+        
+        appDelegate.activeViewController = self
 
         if tabBarSelect == nil {
             tabBarSelect = NCCollectionViewCommonSelectTabBar(controller: self.controller, viewController: self, delegate: self)
@@ -339,11 +373,15 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         Task {
             await NCNetworking.shared.transferDispatcher.addDelegate(self)
 
-            await (self.navigationController as? NCMainNavigationController)?.setNavigationLeftItems()
+//            await (self.navigationController as? NCMainNavigationController)?.setNavigationLeftItems()
             await (self.navigationController as? NCMainNavigationController)?.setNavigationRightItems()
         }
+        /// Magentacloud branding changes hide user account button on left navigation bar
+//        setNavigationLeftItems()
+//        setNavigationRightItems()
 
         layoutForView = database.getLayoutForView(account: session.account, key: layoutKey, serverUrl: serverUrl)
+        gridLayout.column = CGFloat(layoutForView?.columnGrid ?? 3)
         if isLayoutList {
             collectionView?.collectionViewLayout = listLayout
             self.layoutType = global.layoutList
@@ -364,7 +402,32 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
+        NotificationCenter.default.addObserver(self, selector: #selector(applicationWillResignActive(_:)), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(closeRichWorkspaceWebView), name: NSNotification.Name(rawValue: global.notificationCenterCloseRichWorkspaceWebView), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(changeStatusFolderE2EE(_:)), name: NSNotification.Name(rawValue: global.notificationCenterChangeStatusFolderE2EE), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(changeLayout(_:)), name: NSNotification.Name(rawValue: global.notificationCenterChangeLayout), object: nil)
+
+        NotificationCenter.default.addObserver(self, selector: #selector(deleteFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterDeleteFile), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(copyMoveFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterCopyMoveFile), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(renameFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterRenameFile), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(createFolder(_:)), name: NSNotification.Name(rawValue: global.notificationCenterCreateFolder), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(favoriteFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterFavoriteFile), object: nil)
+
+        NotificationCenter.default.addObserver(self, selector: #selector(downloadStartFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterDownloadStartFile), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(downloadedFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterDownloadedFile), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(downloadCancelFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterDownloadCancelFile), object: nil)
+
+        NotificationCenter.default.addObserver(self, selector: #selector(uploadStartFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterUploadStartFile), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(uploadedFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterUploadedFile), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(uploadedLivePhoto(_:)), name: NSNotification.Name(rawValue: global.notificationCenterUploadedLivePhoto), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(uploadCancelFile(_:)), name: NSNotification.Name(rawValue: global.notificationCenterUploadCancelFile), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(updateShare(_:)), name: NSNotification.Name(rawValue: global.notificationCenterUpdateShare), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(triggerProgressTask(_:)), name: NSNotification.Name(rawValue: global.notificationCenterProgressTask), object: nil)
+
+        // FIXME: iPAD PDF landscape mode iOS 16
+        DispatchQueue.main.async {
+            self.collectionView?.collectionViewLayout.invalidateLayout()
+        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -374,23 +437,16 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         guard layoutSize != collectionViewLayoutSize else { return }
 
         collectionViewLayoutSize = layoutSize
-        if let flowLayout = collectionView.collectionViewLayout as? UICollectionViewFlowLayout {
-            // A split-column resize must recalculate item widths as well as their positions.
-            let context = UICollectionViewFlowLayoutInvalidationContext()
-            context.invalidateFlowLayoutDelegateMetrics = true
-            context.invalidateFlowLayoutAttributes = true
-            flowLayout.invalidateLayout(with: context)
-        } else {
-            collectionView.collectionViewLayout.invalidateLayout()
-        }
-        sectionFirstHeader?.viewRichWorkspaceHeightConstraint.constant = getHeaderHeight(section: 0).heightHeaderRichWorkspace
-        sectionFirstHeader?.setNeedsLayout()
+        collectionView.collectionViewLayout.invalidateLayout()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         dismissTip()
-
+        pushed = false
+        toggleSelect(isOn: false)
+        // Cancel Queue & Retrieves Properties
+        self.networking.downloadThumbnailQueue.cancelAll()
         // Cancel Properties
         Task {
             await searchOperationHandle.cancel()
@@ -404,7 +460,57 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
             await NCNetworking.shared.transferDispatcher.removeDelegate(self)
         }
 
+        NotificationCenter.default.removeObserver(self, name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterCloseRichWorkspaceWebView), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterChangeStatusFolderE2EE), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterChangeLayout), object: nil)
+
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterDeleteFile), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterCopyMoveFile), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterCopyFile), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterMoveFile), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterRenameFile), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterCreateFolder), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterFavoriteFile), object: nil)
+
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterDownloadStartFile), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterDownloadedFile), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterDownloadCancelFile), object: nil)
+
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterUploadStartFile), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterUploadedFile), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterUploadedLivePhoto), object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterUploadCancelFile), object: nil)
+
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterUpdateShare), object: nil)
+
+        removeImageCache(metadatas: self.dataSource.getMetadatas())
+    }
+    
+    func isApplicationUpdated() -> Bool {
+        let appVersion = Bundle.main.infoDictionary?["CFBundleInfoDictionaryVersion"] as? String ?? ""
+        let currentVersion = UserDefaults.standard.string(forKey: "CurrentAppVersion")
+        return currentVersion != appVersion
+    }
+
+    func redirectToPrivacyViewController() {
+        let storyBoard: UIStoryboard = UIStoryboard(name: "NCSettings", bundle: nil)
+        let newViewController = storyBoard.instantiateViewController(withIdentifier: "privacySettingsNavigation") as! UINavigationController
+        newViewController.modalPresentationStyle = .fullScreen
+        self.present(newViewController, animated: true, completion: nil)
+    }
+    
+    func isApplicationUpdated() -> Bool{
+        let appVersion = Bundle.main.infoDictionary?["CFBundleInfoDictionaryVersion"] as? String ?? ""
+        let currentVersion = UserDefaults.standard.string(forKey: "CurrentAppVersion")
+        return currentVersion != appVersion
+    }
+
+    func redirectToPrivacyViewController(){
+        let storyBoard: UIStoryboard = UIStoryboard(name: "NCSettings", bundle: nil)
+        let newViewController = storyBoard.instantiateViewController(withIdentifier: "privacySettingsNavigation") as! UINavigationController
+        newViewController.modalPresentationStyle = .fullScreen
+        self.present(newViewController, animated: true, completion: nil)
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
@@ -433,6 +539,11 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     }
 
     // MARK: - NotificationCenter
+
+    @objc func applicationWillResignActive(_ notification: NSNotification) {
+        // (+)
+        self.mainNavigationController?.menuPlus?.resetPlusButtonAlpha()
+    }
 
     @objc func closeRichWorkspaceWebView() {
         Task {
@@ -469,6 +580,9 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
 
             self.present(alertController, animated: true)
         }
+        self.collectionView.collectionViewLayout.invalidateLayout()
+
+//        (self.navigationController as? NCMainNavigationController)?.setNavigationRightItems()
     }
 
     internal func setLayout(layoutForView: NCDBLayoutForView, withSubFolders: Bool = false) async {
@@ -492,6 +606,347 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         collectionView.collectionViewLayout.invalidateLayout()
     }
 
+    @objc func reloadDataSource(_ notification: NSNotification) {
+        if let userInfo = notification.userInfo as? NSDictionary {
+            if let serverUrl = userInfo["serverUrl"] as? String {
+                if serverUrl != self.serverUrl {
+                    return
+                }
+            }
+
+            if let clearDataSource = userInfo["clearDataSource"] as? Bool, clearDataSource {
+                self.dataSource.removeAll()
+            }
+        }
+
+        reloadDataSource()
+    }
+
+    @objc func getServerData(_ notification: NSNotification) {
+        if let userInfo = notification.userInfo as NSDictionary?,
+           let serverUrl = userInfo["serverUrl"] as? String {
+            if serverUrl != self.serverUrl {
+                return
+            }
+        }
+
+        getServerData()
+    }
+
+    @objc func reloadHeader(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let account = userInfo["account"] as? String,
+              account == session.account
+        else { return }
+
+        self.collectionView.reloadData()
+    }
+
+    @objc func changeStatusFolderE2EE(_ notification: NSNotification) {
+        reloadDataSource()
+    }
+
+    @objc func closeRichWorkspaceWebView() {
+        reloadDataSource()
+    }
+
+    @objc func deleteFile(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let error = userInfo["error"] as? NKError else { return }
+
+        if error == .success {
+            if isSearchingMode {
+                return networkSearch()
+            }
+
+            if isRecommendationActived {
+                Task.detached {
+                    await NCNetworking.shared.createRecommendations(session: self.session)
+                }
+            }
+        } else {
+            NCContentPresenter().showError(error: error)
+        }
+
+        reloadDataSource()
+    }
+
+    @objc func copyMoveFile(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let serverUrl = userInfo["serverUrl"] as? String,
+              let account = userInfo["account"] as? String,
+              account == session.account else { return }
+
+        if isSearchingMode {
+            return networkSearch()
+        }
+
+        if isRecommendationActived {
+            Task.detached {
+                await NCNetworking.shared.createRecommendations(session: self.session)
+            }
+        }
+
+        if serverUrl == self.serverUrl {
+            reloadDataSource()
+        }
+    }
+
+    @objc func renameFile(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let account = userInfo["account"] as? String,
+              let serverUrl = userInfo["serverUrl"] as? String,
+              let error = userInfo["error"] as? NKError,
+              account == session.account
+        else { return }
+
+        if error == .success {
+            if isSearchingMode {
+                return networkSearch()
+            }
+
+            if isRecommendationActived {
+                Task.detached {
+                    await NCNetworking.shared.createRecommendations(session: self.session)
+                }
+            }
+        }
+
+        if serverUrl == self.serverUrl {
+            if error != .success {
+                NCContentPresenter().showError(error: error)
+            }
+            reloadDataSource()
+        } else {
+            collectionView.reloadData()
+        }
+    }
+
+    @objc func createFolder(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let ocId = userInfo["ocId"] as? String,
+              let account = userInfo["account"] as? String,
+              account == session.account,
+              let withPush = userInfo["withPush"] as? Bool,
+              let metadata = database.getMetadataFromOcId(ocId)
+        else { return }
+
+        if isSearchingMode {
+            return networkSearch()
+        }
+
+        if metadata.serverUrl + "/" + metadata.fileName == self.serverUrl {
+            reloadDataSource()
+        } else if withPush, metadata.serverUrl == self.serverUrl {
+            reloadDataSource()
+            if let sceneIdentifier = userInfo["sceneIdentifier"] as? String {
+                if sceneIdentifier == controller?.sceneIdentifier {
+                    pushMetadata(metadata)
+                }
+            } else {
+                pushMetadata(metadata)
+            }
+        }
+    }
+
+    @objc func favoriteFile(_ notification: NSNotification) {
+        if isSearchingMode {
+            return networkSearch()
+        }
+
+        if self is NCFavorite {
+            return reloadDataSource()
+        }
+
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let serverUrl = userInfo["serverUrl"] as? String,
+              serverUrl == self.serverUrl
+        else { return }
+
+        reloadDataSource()
+    }
+
+    @objc func downloadStartFile(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let serverUrl = userInfo["serverUrl"] as? String,
+              let account = userInfo["account"] as? String
+        else { return }
+
+        if account == self.session.account, serverUrl == self.serverUrl {
+            reloadDataSource()
+        } else {
+            collectionView?.reloadData()
+        }
+    }
+
+    @objc func downloadedFile(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let serverUrl = userInfo["serverUrl"] as? String,
+              let account = userInfo["account"] as? String
+        else { return }
+
+        if account == self.session.account, serverUrl == self.serverUrl {
+            reloadDataSource()
+        } else {
+            collectionView?.reloadData()
+        }
+    }
+
+    @objc func downloadCancelFile(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let serverUrl = userInfo["serverUrl"] as? String,
+              let account = userInfo["account"] as? String
+        else { return }
+
+        if account == self.session.account, serverUrl == self.serverUrl {
+            reloadDataSource()
+        } else {
+            collectionView?.reloadData()
+        }
+    }
+
+    @objc func uploadStartFile(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let ocId = userInfo["ocId"] as? String,
+              let serverUrl = userInfo["serverUrl"] as? String,
+              let account = userInfo["account"] as? String,
+              !isSearchingMode,
+              let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId)
+        else { return }
+
+        // Header view trasfer
+        if metadata.isTransferInForeground {
+            NCNetworking.shared.transferInForegorund = NCNetworking.TransferInForegorund(ocId: ocId, progress: 0)
+            DispatchQueue.main.async { self.collectionView?.reloadData() }
+        }
+        
+        if account == self.session.account, serverUrl == self.serverUrl {
+            reloadDataSource()
+        } else {
+            collectionView?.reloadData()
+        }
+    }
+
+    @objc func uploadedFile(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let serverUrl = userInfo["serverUrl"] as? String,
+              let account = userInfo["account"] as? String
+        else { return }
+
+        if account == self.session.account, serverUrl == self.serverUrl {
+            reloadDataSource()
+        } else {
+            collectionView?.reloadData()
+        }
+    }
+
+    @objc func uploadedLivePhoto(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let serverUrl = userInfo["serverUrl"] as? String,
+              let account = userInfo["account"] as? String
+        else { return }
+
+        if account == self.session.account, serverUrl == self.serverUrl {
+            reloadDataSource()
+        } else {
+            collectionView?.reloadData()
+        }
+    }
+
+    @objc func uploadCancelFile(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let serverUrl = userInfo["serverUrl"] as? String,
+              let account = userInfo["account"] as? String
+        else { return }
+
+        if account == self.session.account, serverUrl == self.serverUrl {
+            reloadDataSource()
+        } else {
+            collectionView?.reloadData()
+        }
+    }
+
+    @objc func updateShare(_ notification: NSNotification) {
+        if isSearchingMode {
+            networkSearch()
+        } else {
+            self.dataSource.removeAll()
+            getServerData()
+        }
+    }
+
+    @objc func triggerProgressTask(_ notification: NSNotification) {
+        guard let userInfo = notification.userInfo as NSDictionary?,
+              let progressNumber = userInfo["progress"] as? NSNumber,
+              let totalBytes = userInfo["totalBytes"] as? Int64,
+              let totalBytesExpected = userInfo["totalBytesExpected"] as? Int64,
+              let ocId = userInfo["ocId"] as? String,
+              let ocIdTransfer = userInfo["ocIdTransfer"] as? String,
+              let session = userInfo["session"] as? String
+        else { return }
+
+        let chunk: Int = userInfo["chunk"] as? Int ?? 0
+        let e2eEncrypted: Bool = userInfo["e2eEncrypted"] as? Bool ?? false
+
+        let transfer = NCTransferProgress.shared.append(NCTransferProgress.Transfer(ocId: ocId, ocIdTransfer: ocIdTransfer, session: session, chunk: chunk, e2eEncrypted: e2eEncrypted, progressNumber: progressNumber, totalBytes: totalBytes, totalBytesExpected: totalBytesExpected))
+
+        // HEADER
+//        if self.headerMenuTransferView, transfer.session.contains("upload") {
+//            self.sectionFirstHeader?.setViewTransfer(isHidden: false, progress: transfer.progressNumber.floatValue)
+//            self.sectionFirstHeaderEmptyData?.setViewTransfer(isHidden: false, progress: transfer.progressNumber.floatValue)
+//        }
+        
+        DispatchQueue.main.async {
+            if self.headerMenuTransferView && (chunk > 0 || e2eEncrypted) {
+                if NCNetworking.shared.transferInForegorund?.ocId == ocId {
+                    NCNetworking.shared.transferInForegorund?.progress = progressNumber.floatValue
+                } else {
+                    NCNetworking.shared.transferInForegorund = NCNetworking.TransferInForegorund(ocId: ocId, progress: progressNumber.floatValue)
+                    self.collectionView.reloadData()
+                }
+                self.headerMenu?.progressTransfer.progress = transfer.progressNumber.floatValue
+            } else {
+                guard let indexPath = self.dataSource.getIndexPathMetadata(ocId: ocId).indexPath,
+                      let cell = self.collectionView?.cellForItem(at: indexPath),
+                      let cell = cell as? NCCellProtocol else { return }
+                if progressNumber.floatValue == 1 && !(cell is NCTransferCell) {
+                    cell.fileProgressView?.isHidden = true
+                    cell.fileProgressView?.progress = .zero
+                    cell.setButtonMore(named: NCGlobal.shared.buttonMoreMore, image: NCImageCache.images.buttonMore)
+                    if let metadata = NCManageDatabase.shared.getMetadataFromOcId(ocId) {
+                        cell.writeInfoDateSize(date: metadata.date, size: metadata.size)
+                    } else {
+                        cell.fileInfoLabel?.text = ""
+                        cell.fileSubinfoLabel?.text = ""
+                    }
+                } else {
+                    cell.fileProgressView?.isHidden = false
+                    cell.fileProgressView?.progress = progressNumber.floatValue
+                    cell.setButtonMore(named: NCGlobal.shared.buttonMoreStop, image: NCImageCache.images.buttonStop)
+                    let status = userInfo["status"] as? Int ?? NCGlobal.shared.metadataStatusNormal
+                    if status == NCGlobal.shared.metadataStatusDownloading {
+                        cell.fileInfoLabel?.text = self.utilityFileSystem.transformedSize(totalBytesExpected)
+                        cell.fileSubinfoLabel?.text = self.infoLabelsSeparator + "↓ " + self.utilityFileSystem.transformedSize(totalBytes)
+                    } else if status == NCGlobal.shared.metadataStatusUploading {
+                        if totalBytes > 0 {
+                            cell.fileInfoLabel?.text = self.utilityFileSystem.transformedSize(totalBytesExpected)
+                            cell.fileSubinfoLabel?.text = self.infoLabelsSeparator + "↑ " + self.utilityFileSystem.transformedSize(totalBytes)
+                        } else {
+                            cell.fileInfoLabel?.text = self.utilityFileSystem.transformedSize(totalBytesExpected)
+                            cell.fileSubinfoLabel?.text = self.infoLabelsSeparator + "↑ …"
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    // MARK: - Layout
+
+    func setNavigationLeftItems() {
+        navigationItem.title = titleCurrentFolder
+    }
+    
     func getNavigationTitle() -> String {
         let tblAccount = self.database.getTableAccount(predicate: NSPredicate(format: "account == %@", session.account))
         if let tblAccount,
@@ -511,38 +966,59 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
             return
         }
 
-        serverDataActivityIndicator.startAnimating()
-        if navigationController?.topViewController === self {
-            (navigationController as? NCMainNavigationController)?.configureSidebarButton()
-        }
+        let spinner = UIActivityIndicatorView(style: .medium)
+        spinner.startAnimating()
+
+        let container = UIView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(spinner)
+
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            spinner.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            spinner.centerYAnchor.constraint(equalTo: container.centerYAnchor)
+        ])
+
+        self.navigationItem.titleView = container
     }
 
     @MainActor
     func stopGUIGetServerData() {
         self.dataSource.setGetServerData(true)
-        serverDataActivityIndicator.stopAnimating()
-        if navigationController?.topViewController === self {
-            (navigationController as? NCMainNavigationController)?.configureSidebarButton()
-        }
+        self.navigationItem.titleView = nil
         self.navigationItem.title = self.titleCurrentFolder
     }
 
-    // MARK: - READ-ONLY
+    // MARK: - Empty
 
-    /// Tells the user that the folder is read-only without touching the cells:
-    /// a navigation bar subtitle on iOS 26 and later, a one-time banner on earlier versions.
-    func updateReadOnlyIndicator(announce: Bool) {
-        if #available(iOS 26.0, *) {
-            navigationItem.subtitle = endToEndKeySetAccess.navigationSubtitle
-        } else if announce,
-                  endToEndKeySetAccess.isReadOnly,
-                  viewIfLoaded?.window != nil {
-            Task {
-                await showInfoBanner(windowScene: windowScene, text: "_e2ee_read_only_")
+    func emptyDataSetView(_ view: NCEmptyView) {
+
+        self.emptyDataSet?.setOffset(getHeaderHeight())
+        if isSearchingMode {
+            view.emptyImage.image = UIImage(named: "search")?.image(color: .gray, size: UIScreen.main.bounds.width)
+            if self.dataSourceTask?.state == .running {
+                view.emptyTitle.text = NSLocalizedString("_search_in_progress_", comment: "")
+            } else {
+                view.emptyTitle.text = NSLocalizedString("_search_no_record_found_", comment: "")
+            }
+            view.emptyDescription.text = NSLocalizedString("_search_instruction_", comment: "")
+        } else if self.dataSourceTask?.state == .running {
+            view.emptyImage.image = UIImage(named: "networkInProgress")?.image(color: .gray, size: UIScreen.main.bounds.width)
+            view.emptyTitle.text = NSLocalizedString("_request_in_progress_", comment: "")
+            view.emptyDescription.text = ""
+        } else {
+            if serverUrl.isEmpty {
+                view.emptyImage.image = emptyImage
+                view.emptyTitle.text = NSLocalizedString(emptyTitle, comment: "")
+                view.emptyDescription.text = NSLocalizedString(emptyDescription, comment: "")
+            } else {
+                view.emptyImage.image = UIImage(named: "folder_nmcloud")
+                view.emptyTitle.text = NSLocalizedString("_files_no_files_", comment: "")
+                view.emptyDescription.text = NSLocalizedString("_no_file_pull_down_", comment: "")
             }
         }
     }
-
+    
     // MARK: - SEARCH
 
     func searchController(enabled: Bool) {
@@ -559,13 +1035,7 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     }
 
     func updateSearchResults(for searchController: UISearchController) {
-        let text = searchController.searchBar.text
-        guard searchResultText != text else { return }
-
-        searchResultText = text
-        if isSearchingMode, completedSearchText != nil, dataSource.isEmpty() {
-            collectionView.reloadData()
-        }
+        searchResultText = searchController.searchBar.text
     }
 
     func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
@@ -574,15 +1044,12 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
 
         if !isSearchingMode {
             self.isSearchingMode = true
-            self.activeSearchID = nil
-            self.completedSearchText = nil
-            setSearchBarLoading(false)
             self.dataSource.removeAll()
             self.collectionView.reloadData()
         }
 
         // (+)
-        self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility()
+        self.mainNavigationController?.menuPlus?.hiddenPlusButton(isEditMode: self.isEditMode, isSearchingMode: self.isSearchingMode)
     }
 
     func searchBarTextDidEndEditing(_ searchBar: UISearchBar) {
@@ -590,6 +1057,128 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
            searchResultText?.count ?? 0 >= 2 {
             Task {
                 await self.search()
+            }
+//        if isSearchingMode && self.literalSearch?.count ?? 0 >= 2 {
+//            networkSearch()
+        }
+    }
+
+    func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
+        self.networking.cancelUnifiedSearchFiles()
+
+        self.isSearchingMode = false
+        self.literalSearch = ""
+        self.providers?.removeAll()
+        self.dataSource.removeAll()
+        Task {
+            await self.reloadDataSource()
+        }
+        //
+        mainNavigationController?.hiddenPlusButton(false)
+    }
+
+    // MARK: - TAP EVENT
+
+    func tapMoreListItem(with ocId: String, ocIdTransfer: String, namedButtonMore: String, image: UIImage?, sender: Any) {
+        tapMoreGridItem(with: ocId, ocIdTransfer: ocIdTransfer, namedButtonMore: namedButtonMore, image: image, sender: sender)
+    }
+
+    func tapMorePhotoItem(with ocId: String, ocIdTransfer: String, namedButtonMore: String, image: UIImage?, sender: Any) {
+        tapMoreGridItem(with: ocId, ocIdTransfer: ocIdTransfer, namedButtonMore: namedButtonMore, image: image, sender: sender)
+    }
+
+    func tapShareListItem(with ocId: String, ocIdTransfer: String, sender: Any) {
+        if isEditMode { return }
+        guard let metadata = self.database.getMetadataFromOcId(ocId) else { return }
+
+        NCCreate().createShare(viewController: self, metadata: metadata, page: .sharing)
+//        NCDownloadAction.shared.openShare(viewController: self, metadata: metadata, page: .sharing)
+        TealiumHelper.shared.trackEvent(title: "magentacloud-app.filebrowser.sharing", data: ["": ""])
+        appDelegate.adjust.trackEvent(TriggerEvent(Sharing.rawValue))
+    }
+
+    func tapMoreGridItem(with ocId: String, ocIdTransfer: String, namedButtonMore: String, image: UIImage?, sender: Any) {
+        if isEditMode { return }
+        guard let metadata = self.database.getMetadataFromOcId(ocId) else { return }
+//        toggleMenu(metadata: metadata, image: image)
+        if namedButtonMore == NCGlobal.shared.buttonMoreMore || namedButtonMore == NCGlobal.shared.buttonMoreLock {
+            toggleMenu(metadata: metadata, image: image)
+        } else if namedButtonMore == NCGlobal.shared.buttonMoreStop {
+            Task {
+                await cancelSession(metadata: metadata)
+            }
+        }
+    }
+
+    func tapRichWorkspace(_ sender: Any) {
+        if let navigationController = UIStoryboard(name: "NCViewerRichWorkspace", bundle: nil).instantiateInitialViewController() as? UINavigationController {
+            if let viewerRichWorkspace = navigationController.topViewController as? NCViewerRichWorkspace {
+                viewerRichWorkspace.richWorkspaceText = richWorkspaceText ?? ""
+                viewerRichWorkspace.serverUrl = serverUrl
+                viewerRichWorkspace.delegate = self
+
+                navigationController.modalPresentationStyle = .fullScreen
+                self.present(navigationController, animated: true, completion: nil)
+            }
+        }
+    }
+
+    func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
+        self.networking.cancelUnifiedSearchFiles()
+
+        self.isSearchingMode = false
+        self.literalSearch = ""
+        self.providers?.removeAll()
+        self.dataSource.removeAll()
+        Task {
+            await self.reloadDataSource()
+        }
+        //
+        mainNavigationController?.hiddenPlusButton(false)
+    }
+
+    // MARK: - TAP EVENT
+
+    func tapMoreListItem(with ocId: String, ocIdTransfer: String, namedButtonMore: String, image: UIImage?, sender: Any) {
+        tapMoreGridItem(with: ocId, ocIdTransfer: ocIdTransfer, namedButtonMore: namedButtonMore, image: image, sender: sender)
+    }
+
+    func tapMorePhotoItem(with ocId: String, ocIdTransfer: String, namedButtonMore: String, image: UIImage?, sender: Any) {
+        tapMoreGridItem(with: ocId, ocIdTransfer: ocIdTransfer, namedButtonMore: namedButtonMore, image: image, sender: sender)
+    }
+
+    func tapShareListItem(with ocId: String, ocIdTransfer: String, sender: Any) {
+        if isEditMode { return }
+        guard let metadata = self.database.getMetadataFromOcId(ocId) else { return }
+
+        NCCreate().createShare(viewController: self, metadata: metadata, page: .sharing)
+//        NCDownloadAction.shared.openShare(viewController: self, metadata: metadata, page: .sharing)
+        TealiumHelper.shared.trackEvent(title: "magentacloud-app.filebrowser.sharing", data: ["": ""])
+        appDelegate.adjust.trackEvent(TriggerEvent(Sharing.rawValue))
+    }
+
+    func tapMoreGridItem(with ocId: String, ocIdTransfer: String, namedButtonMore: String, image: UIImage?, sender: Any) {
+        if isEditMode { return }
+        guard let metadata = self.database.getMetadataFromOcId(ocId) else { return }
+//        toggleMenu(metadata: metadata, image: image)
+        if namedButtonMore == NCGlobal.shared.buttonMoreMore || namedButtonMore == NCGlobal.shared.buttonMoreLock {
+            toggleMenu(metadata: metadata, image: image)
+        } else if namedButtonMore == NCGlobal.shared.buttonMoreStop {
+            Task {
+                await cancelSession(metadata: metadata)
+            }
+        }
+    }
+
+    func tapRichWorkspace(_ sender: Any) {
+        if let navigationController = UIStoryboard(name: "NCViewerRichWorkspace", bundle: nil).instantiateInitialViewController() as? UINavigationController {
+            if let viewerRichWorkspace = navigationController.topViewController as? NCViewerRichWorkspace {
+                viewerRichWorkspace.richWorkspaceText = richWorkspaceText ?? ""
+                viewerRichWorkspace.serverUrl = serverUrl
+                viewerRichWorkspace.delegate = self
+
+                navigationController.modalPresentationStyle = .fullScreen
+                self.present(navigationController, animated: true, completion: nil)
             }
         }
     }
@@ -609,36 +1198,14 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         }
     }
 
-    func didPresentSearchController(_ searchController: UISearchController) {
-        updateSearchNavigationLayout()
-    }
-
-    func didDismissSearchController(_ searchController: UISearchController) {
-        updateSearchNavigationLayout()
-    }
-
-    private func updateSearchNavigationLayout() {
-        if #available(iOS 26.0, *) { return }
-        guard let navigationController = mainNavigationController,
-              navigationController.topViewController === self else { return }
-        // Refresh inline-search/overflow sizing after UIKit completes its presentation transition.
-        navigationController.configureSidebarButton()
-        navigationController.navigationBar.invalidateIntrinsicContentSize()
-        navigationController.navigationBar.setNeedsLayout()
-        navigationController.view.setNeedsLayout()
-        navigationController.view.layoutIfNeeded()
-    }
-
     func willDismissSearchController(_ searchController: UISearchController) {
         self.isSearchingMode = false
-        self.activeSearchID = nil
-        self.completedSearchText = nil
+        self.networkSearchInProgress = false
         self.searchResultText = nil
         self.searchResultStore = nil
-        setSearchBarLoading(false)
 
         // (+)
-        self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility()
+        self.mainNavigationController?.menuPlus?.hiddenPlusButton(isEditMode: self.isEditMode, isSearchingMode: self.isSearchingMode)
 
         Task {
             await searchOperationHandle.cancel()
@@ -659,6 +1226,94 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
 
     // MARK: - TAP EVENT
 
+    func tapRecommendations(with metadata: tableMetadata) {
+        didSelectMetadata(metadata, withOcIds: false)
+    }
+
+    func tapButtonSwitch(_ sender: Any) {
+        guard !isTransitioning else { return }
+        isTransitioning = true
+
+        guard let layoutForView = NCManageDatabase.shared.getLayoutForView(account: session.account, key: layoutKey, serverUrl: serverUrl) else { return }
+
+        if layoutForView.layout == NCGlobal.shared.layoutGrid {
+            layoutForView.layout = NCGlobal.shared.layoutList
+        } else {
+            layoutForView.layout = NCGlobal.shared.layoutGrid
+        }
+        self.layoutForView = NCManageDatabase.shared.setLayoutForView(layoutForView: layoutForView)
+        self.collectionView.reloadData()
+        self.collectionView.collectionViewLayout.invalidateLayout()
+        self.collectionView.setCollectionViewLayout(layoutForView.layout == NCGlobal.shared.layoutList ? self.listLayout : self.gridLayout, animated: true) {_ in self.isTransitioning = false }
+    }
+
+    func tapButtonOrder(_ sender: Any) {
+        
+//        if let titleButtonHeader = NCKeychain().getTitleButtonHeader(account: session.account), !titleButtonHeader.isEmpty {
+//            layoutForView?.titleButtonHeader = titleButtonHeader
+//        }
+//        NCManageDatabase.shared.setLayoutForView(layoutForView: layoutForView!)
+        
+        let sortMenu = NCSortMenu()
+        sortMenu.toggleMenu(viewController: self, account: session.account, key: layoutKey, sortButton: sender as? UIButton, serverUrl: serverUrl)
+    }
+
+    func longPressPhotoItem(with ocId: String, ocIdTransfer: String, gestureRecognizer: UILongPressGestureRecognizer) { }
+    
+    func longPressListItem(with ocId: String, ocIdTransfer: String, namedButtonMore: String, gestureRecognizer: UILongPressGestureRecognizer) { }
+    
+    func tapShareListItem(with objectId: String, indexPath: IndexPath, sender: Any) { }
+
+    func longPressMoreGridItem(with ocId: String, ocIdTransfer: String, gestureRecognizer: UILongPressGestureRecognizer) { }
+
+    func tapRecommendations(with metadata: tableMetadata) {
+        didSelectMetadata(metadata, withOcIds: false)
+    }
+
+    func tapButtonSwitch(_ sender: Any) {
+        guard !isTransitioning else { return }
+        isTransitioning = true
+
+        guard let layoutForView = NCManageDatabase.shared.getLayoutForView(account: session.account, key: layoutKey, serverUrl: serverUrl) else { return }
+
+        if layoutForView.layout == NCGlobal.shared.layoutGrid {
+            layoutForView.layout = NCGlobal.shared.layoutList
+        } else {
+            layoutForView.layout = NCGlobal.shared.layoutGrid
+        }
+        self.layoutForView = NCManageDatabase.shared.setLayoutForView(layoutForView: layoutForView)
+        self.collectionView.reloadData()
+        self.collectionView.collectionViewLayout.invalidateLayout()
+        self.collectionView.setCollectionViewLayout(layoutForView.layout == NCGlobal.shared.layoutList ? self.listLayout : self.gridLayout, animated: true) {_ in self.isTransitioning = false }
+    }
+
+    func tapButtonOrder(_ sender: Any) {
+        
+//        if let titleButtonHeader = NCKeychain().getTitleButtonHeader(account: session.account), !titleButtonHeader.isEmpty {
+//            layoutForView?.titleButtonHeader = titleButtonHeader
+//        }
+//        NCManageDatabase.shared.setLayoutForView(layoutForView: layoutForView!)
+        
+        let sortMenu = NCSortMenu()
+        sortMenu.toggleMenu(viewController: self, account: session.account, key: layoutKey, sortButton: sender as? UIButton, serverUrl: serverUrl)
+    }
+
+    func longPressPhotoItem(with ocId: String, ocIdTransfer: String, gestureRecognizer: UILongPressGestureRecognizer) { }
+    
+    func longPressListItem(with ocId: String, ocIdTransfer: String, namedButtonMore: String, gestureRecognizer: UILongPressGestureRecognizer) { }
+    
+    func tapShareListItem(with objectId: String, indexPath: IndexPath, sender: Any) { }
+
+    func longPressMoreListItem(with ocId: String, namedButtonMore: String, gestureRecognizer: UILongPressGestureRecognizer) { }
+    
+    func longPressGridItem(with ocId: String, ocIdTransfer: String, namedButtonMore: String, gestureRecognizer: UILongPressGestureRecognizer) { }
+        
+    func longPressMoreGridItem(with ocId: String, namedButtonMore: String, gestureRecognizer: UILongPressGestureRecognizer) { }
+    
+    func tapButtonTransfer(_ sender: Any) { }
+    
+    func tapMorePhotoItem(with ocId: String, ocIdTransfer: String, image: UIImage?, sender: Any) { }
+    
     @objc func longPressCollecationView(_ gestureRecognizer: UILongPressGestureRecognizer) {
         openMenuItems(with: nil, gestureRecognizer: gestureRecognizer)
     }
@@ -673,22 +1328,27 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
 
     // MARK: - DataSource
 
-    @MainActor
-    func reloadDataSource() async {
-        if isSearchingMode {
-            // Search results are not searched again: show their local changes (favorite, rename,
-            // pending delete) from the database and sort them with the current options.
-            let searchDataSource = dataSource
-            let ocIds = searchDataSource.getMetadatas().map(\.ocId)
-            let current = await database.getMetadatasAsync(predicate: NSPredicate(format: "ocId IN %@", ocIds)) ?? []
-            // A search that ended meanwhile has its own, newer results.
-            if isSearchingMode, dataSource === searchDataSource {
-                dataSource.update(with: current)
-                dataSource.sortAgain(layoutForView: layoutForView, account: session.account)
-            }
+    @objc func reloadDataSource() async {
+        
+        // get auto upload folder
+        autoUploadFileName = NCManageDatabase.shared.getAccountAutoUploadFileName()
+        autoUploadDirectory = NCManageDatabase.shared.getAccountAutoUploadDirectory(urlBase: session.urlBase, userId: session.userId, account: session.account)
+
+        // get layout for view
+        layoutForView = NCManageDatabase.shared.getLayoutForView(account: session.account, key: layoutKey, serverUrl: serverUrl)
+        // set GroupField for Grid
+        if !isSearchingMode && layoutForView?.layout == NCGlobal.shared.layoutGrid {
+            groupByField = "classFile"
         } else {
-            Task.detached {
-                if await self.isRecommendationActived() {
+            groupByField = "name"
+        }
+
+        if isSearchingMode {
+            isDirectoryEncrypted = false
+        } else {
+            isDirectoryEncrypted = NCUtilityFileSystem().isDirectoryE2EE(session: session, serverUrl: serverUrl)
+            if isRecommendationActived {
+                Task.detached {
                     await self.networking.createRecommendations(session: self.session, serverUrl: self.serverUrl, collectionView: self.collectionView)
                 }
             }
@@ -699,30 +1359,14 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         }
 
         await mainNavigationController?.updateMenuOption()
+            (self.navigationController as? NCMainNavigationController)?.updateRightMenu()
+            self.refreshControl.endRefreshing()
+            self.collectionView.reloadData()
+            self.setNavigationRightItems()
+        }
     }
 
     func getServerData(forced: Bool = false) async { }
-
-    /// Pauses `debouncerReloadData` while a menu is open and resumes it when all menus are closed.
-    ///
-    /// Pausing and resuming hop to the debouncer actor, so a menu can open or close
-    /// in between. The loop checks the state again afterwards until both agree.
-    @MainActor
-    func syncReloadDataWithOpenMenus() async {
-        while true {
-            let isMenuVisible = NCMenuPresentationMonitor.shared.isMenuVisible
-
-            if isMenuVisible {
-                await debouncerReloadData.pause()
-            } else {
-                await debouncerReloadData.resume()
-            }
-
-            if NCMenuPresentationMonitor.shared.isMenuVisible == isMenuVisible {
-                return
-            }
-        }
-    }
 
     // MARK: - Push metadata
 
@@ -766,7 +1410,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
                 return
             }
 
-            viewController.metadataFolder = metadata.detachedCopy()
             if navigationController.viewControllers.contains(where: { $0 === viewController }) {
                 navigationController.popToViewController(viewController, animated: true)
                 return
@@ -781,7 +1424,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         }
 
         viewController.serverUrl = serverUrlPush
-        viewController.metadataFolder = metadata.detachedCopy()
         viewController.titlePreviusFolder = navigationItem.title
         viewController.titleCurrentFolder = metadata.fileNameView
         viewController.endToEndKeySetAccess = endToEndKeySetAccess
@@ -797,39 +1439,56 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         navigationController.pushViewController(viewController, animated: true)
     }
 
+    func pushViewController(viewController: UIViewController) {
+        if pushed { return }
+
+        pushed = true
+        navigationController?.pushViewController(viewController, animated: true)
+    }
+    
     // MARK: - Header size
 
-    func getHeaderHeight(section: Int) -> (heightHeaderRichWorkspace: CGFloat,
-                                           heightHeaderRecommendations: CGFloat,
-                                           heightHeaderSection: CGFloat) {
-        var heightHeaderRichWorkspace: CGFloat = 0
-        var heightHeaderRecommendations: CGFloat = 0
-        var heightHeaderSection: CGFloat = 0
-
-        if showDescription,
-           !isSearchingMode,
-           let richWorkspaceText = self.richWorkspaceText,
-           !richWorkspaceText.trimmingCharacters(in: .whitespaces).isEmpty {
-            heightHeaderRichWorkspace = collectionView.bounds.height / 6
+//    func getHeaderHeight(section: Int) -> (heightHeaderRichWorkspace: CGFloat,
+//                                           heightHeaderRecommendations: CGFloat,
+//                                           heightHeaderSection: CGFloat) {
+//        var heightHeaderRichWorkspace: CGFloat = 0
+//        var heightHeaderRecommendations: CGFloat = 0
+//        var heightHeaderSection: CGFloat = 0
+//
+//        if showDescription,
+//           !isSearchingMode,
+//           let richWorkspaceText = self.richWorkspaceText,
+//           !richWorkspaceText.trimmingCharacters(in: .whitespaces).isEmpty {
+//            heightHeaderRichWorkspace = UIScreen.main.bounds.size.height / 6
+//        }
+//
+//        if isRecommendationActived,
+//           !isSearchingMode,
+//           NCKeychain().showRecommendedFiles,
+//           !self.database.getRecommendedFiles(account: self.session.account).isEmpty {
+//            heightHeaderRecommendations = self.heightHeaderRecommendations
+//            heightHeaderSection = self.heightHeaderSection
+//        }
+//
+//        if isSearchingMode || layoutForView?.groupBy != "none" || self.dataSource.numberOfSections() > 1 {
+//            if section == 0 {
+//                return (heightHeaderRichWorkspace, heightHeaderRecommendations, self.heightHeaderSection)
+//            } else {
+//                return (0, 0, self.heightHeaderSection)
+//            }
+//        } else {
+//            return (heightHeaderRichWorkspace, heightHeaderRecommendations, heightHeaderSection)
+//        }
+//    }
+    
+    func isHeaderMenuTransferViewEnabled() -> [tableMetadata]? {
+        if headerMenuTransferView,
+           NCNetworking.shared.isOnline,
+           let results = database.getResultsMetadatas(predicate: NSPredicate(format: "status IN %@", [global.metadataStatusWaitUpload, global.metadataStatusUploading])),
+           !results.isEmpty {
+            return Array(results)
         }
-
-        if isRecommendationActived,
-           !isSearchingMode,
-           NCPreferences().showRecommendedFiles,
-           !self.database.getRecommendedFiles(account: self.session.account).isEmpty {
-            heightHeaderRecommendations = self.heightHeaderRecommendations
-            heightHeaderSection = self.heightHeaderSection
-        }
-
-        if isSearchingMode || layoutForView?.groupBy != "none" || self.dataSource.numberOfSections() > 1 {
-            if section == 0 {
-                return (heightHeaderRichWorkspace, heightHeaderRecommendations, self.heightHeaderSection)
-            } else {
-                return (0, 0, self.heightHeaderSection)
-            }
-        } else {
-            return (heightHeaderRichWorkspace, heightHeaderRecommendations, heightHeaderSection)
-        }
+        return nil
     }
 
     func sizeForHeaderInSection(section: Int) -> CGSize {
@@ -839,8 +1498,8 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         let hasCompactWidth = traitCollection.horizontalSizeClass == .compact
 
         if self.dataSource.isEmpty() {
-            height = utility.getHeightHeaderEmptyData(view: view, portraitOffset: emptyDataPortaitOffset, landscapeOffset: emptyDataLandscapeOffset)
-        } else if isEditMode || (isLandscape && isIphone && hasCompactWidth) {
+            height = utility.getHeightHeaderEmptyData(view: view, portraitOffset: emptyDataPortaitOffset, landscapeOffset: emptyDataLandscapeOffset, isHeaderMenuTransferViewEnabled: isHeaderMenuTransferViewEnabled() != nil)
+        } else if isEditMode || (isLandscape && isIphone) {
             return CGSize.zero
         } else {
             let (heightHeaderRichWorkspace, heightHeaderRecommendations, heightHeaderSection) = getHeaderHeight(section: section)
@@ -930,7 +1589,7 @@ extension NCCollectionViewCommon: NCTransferDelegate {
         Task {
             if error != .success,
                error.errorCode != global.errorResourceNotFound {
-                await showErrorBanner(windowScene: windowScene, error: error, context: NCErrorContext(networkingStatus: networkingStatus, fileName: fileName))
+                await showErrorBanner(windowScene: windowScene, text: error.errorDescription, errorCode: error.errorCode)
             }
 
             guard session.account == account else {
@@ -969,14 +1628,8 @@ extension NCCollectionViewCommon: NCTransferDelegate {
     func transferReloadDataSource(serverUrl: String?, requestData: Bool, status: Int?) {
         Task {
             if self.isSearchingMode {
-                if requestData {
-                    await self.debouncerNetworkSearch.call {
-                        await self.search()
-                    }
-                } else {
-                    await self.debouncerReloadDataSource.call {
-                        await self.reloadDataSource()
-                    }
+                await self.debouncerNetworkSearch.call {
+                    await self.search()
                 }
                 return
             }
