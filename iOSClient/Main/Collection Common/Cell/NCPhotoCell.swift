@@ -9,6 +9,8 @@ class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMain
     @IBOutlet weak var imageSelect: UIImageView!
     @IBOutlet weak var imageVisualEffect: UIVisualEffectView!
 
+    fileprivate var allowSelectionOverride: Bool?
+
     var metadata: tableMetadata?
     var previewImg: UIImageView? {
         get { return imageItem }
@@ -25,6 +27,7 @@ class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMain
         super.prepareForReuse()
 
         initCell()
+        allowSelectionOverride = nil
     }
 
     func initCell() {
@@ -33,6 +36,8 @@ class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMain
         accessibilityValue = nil
 
         imageItem.image = nil
+        imageSelect.isHidden = true
+        imageSelect.image = nil
 
         imageVisualEffect.isHidden = false
         imageVisualEffect.effect = nil
@@ -46,10 +51,34 @@ class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMain
     }
 
     func selected(_ status: Bool, isEditMode: Bool, color: UIColor) {
+        // Determine allowance from override set by data source (defaults to true if not provided)
+        let allowSelection = allowSelectionOverride ?? true
+
+        // Hide selection control for disallowed items; otherwise show only in edit mode
+        imageSelect.isHidden = allowSelection ? !isEditMode : true
+
+    func setButtonMore(image: UIImage) {
+        buttonMore.setImage(image, for: .normal)
+    }
+
+    func hideButtonMore(_ status: Bool) {
+       // buttonMore.isHidden = status NO MORE USED
+    }
+
+    func hideImageStatus(_ status: Bool) {
+        imageStatus.isHidden = status
+    }
+
+    func selected(_ status: Bool, isEditMode: Bool, color: UIColor) {
         imageVisualEffect.alpha = status ? 1 : 0
         imageSelect.alpha = status ? 1 : 0
-        // Building the symbol image is costly: only when it shows.
         imageSelect.image = status ? NCImageCache.shared.getImageCheckedYes(color: color) : nil
+        if let metadata = NCManageDatabase.shared.getMetadataFromOcId(self.metadata?.ocId), metadata.e2eEncrypted {
+            imageSelect.isHidden = true
+        } else {
+            imageSelect.isHidden = isEditMode ? false : true
+        }
+        imageVisualEffect.isHidden = !status
     }
 
     func setAccessibility(label: String, value: String) {
@@ -70,8 +99,6 @@ extension NCCollectionViewCommon {
             cell.previewImg?.image = image
             cell.previewImg?.contentMode = .scaleAspectFill
         } else {
-            // Read and decode the preview off the main thread: many cells appear at once when the number
-            // of columns changes. Until it loads, show a cached preview of another size if there is one.
             let fallbackImage = imageCache.getImageCacheOfOtherSize(ocId: metadata.ocId, etag: metadata.etag, ext: ext)
             cell.previewImg?.image = fallbackImage
             cell.previewImg?.contentMode = .scaleAspectFill
@@ -108,13 +135,9 @@ extension NCCollectionViewCommon {
             }
         }
 
-        // Edit mode
-        //
-        if fileSelect.contains(metadata.ocId) {
-            cell.selected(true, isEditMode: isEditMode, color: NCBrandColor.shared.getElement(account: session.account))
-        } else {
-            cell.selected(false, isEditMode: isEditMode, color: NCBrandColor.shared.getElement(account: session.account))
-        }
+        cell.allowSelectionOverride = !metadata.e2eEncrypted
+        let isSelected = (cell.allowSelectionOverride ?? true) && fileSelect.contains(metadata.ocId)
+        cell.selected(isSelected, isEditMode: isEditMode, color: NCBrandColor.shared.getElement(account: session.account))
 
         return cell
     }

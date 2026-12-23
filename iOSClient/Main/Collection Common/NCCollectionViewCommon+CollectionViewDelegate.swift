@@ -115,7 +115,7 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
                     self.navigationController?.pushViewController(vc, animated: true)
                 }
             } else if NextcloudKit.shared.isNetworkReachable() {
-                guard let  metadata = await database.setMetadataSessionInWaitDownloadAsync(ocId: metadata.ocId,
+                guard let metadata = await database.setMetadataSessionInWaitDownloadAsync(ocId: metadata.ocId,
                                                                                            session: self.networking.sessionDownload,
                                                                                            selector: global.selectorLoadFileView,
                                                                                            sceneIdentifier: self.controller?.sceneIdentifier) else {
@@ -144,10 +144,15 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
         var viewerTransitionSource: NCMediaViewerTransitionSource?
 
         if self.isEditMode {
-            if let index = self.fileSelect.firstIndex(of: metadata.ocId) {
-                self.fileSelect.remove(at: index)
-            } else {
-                self.fileSelect.append(metadata.ocId)
+            if !metadata.e2eEncrypted {
+                if let index = self.fileSelect.firstIndex(of: metadata.ocId) {
+                    self.fileSelect.remove(at: index)
+                } else {
+                    self.fileSelect.append(metadata.ocId)
+                }
+                self.collectionView.reloadItems(at: [indexPath])
+                self.tabBarSelect?.update(fileSelect: self.fileSelect, metadatas: self.getSelectedMetadatas(), userId: metadata.userId)
+                // self.collectionView.reloadSections(IndexSet(integer: indexPath.section))
             }
             self.collectionView.reloadItems(at: [indexPath])
             self.tabBarSelect?.update(fileSelect: self.fileSelect, metadatas: self.getSelectedMetadatas(), userId: metadata.userId)

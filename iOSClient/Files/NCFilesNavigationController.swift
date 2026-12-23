@@ -24,9 +24,9 @@ class NCFilesNavigationController: NCMainNavigationController {
                 return
             }
 
-            Task {
-                await self.setNavigationLeftItems()
-            }
+//            Task {
+//                await self.setNavigationLeftItems()
+//            }
         }
     }
 
