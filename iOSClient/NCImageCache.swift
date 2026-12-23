@@ -14,6 +14,9 @@ final class NCImageCache: @unchecked Sendable {
     /// Memory the cached images may take, whatever their size: a quarter of a gigabyte,
     /// or less on devices with little memory.
     private let maximumCachedBytes = Int(min(ProcessInfo.processInfo.physicalMemory / 16, 256 * 1024 * 1024))
+    private let utilityFileSystem = NCUtilityFileSystem()
+    private let global = NCGlobal.shared
+    private let database = NCManageDatabase.shared
 
     private lazy var mediaWindowCache = MediaWindowCache(
         maximumCachedImages: maximumCachedImages,
@@ -29,6 +32,18 @@ final class NCImageCache: @unchecked Sendable {
     }
 
     private init() {
+        cache.countLimit = maximumCachedImages
+
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.removeAll()
+        }
+#if DEBUG
+        NCContentPresenter().messageNotification("Cache image memory warning \(self.countLimit)", error: .success, delay: NCGlobal.shared.dismissAfterSecond, type: NCContentPresenter.messageType.error, priority: .max)
+#endif
         cache.countLimit = maximumCachedImages
         cache.totalCostLimit = maximumCachedBytes
 
@@ -53,8 +68,139 @@ final class NCImageCache: @unchecked Sendable {
         imageCacheKey(ocId: ocId, etag: etag, ext: ext) as NSString
     }
 
+    private func cacheKey(ocId: String, etag: String, ext: String) -> NSString {
+        imageCacheKey(ocId: ocId, etag: etag, ext: ext) as NSString
+    }
+
     func addImageCache(ocId: String, etag: String, image: UIImage, ext: String) {
         cache.setObject(image, forKey: cacheKey(ocId: ocId, etag: etag, ext: ext), cost: memoryCost(of: image))
+    }
+
+    @objc func createMediaCache(account: String, withCacheSize: Bool) {
+        if createMediaCacheInProgress {
+            NextcloudKit.shared.nkCommonInstance.writeLog("[ERROR] ThumbnailLRUCache image process already in progress")
+            return
+        }
+        createMediaCacheInProgress = true
+
+        self.metadatasInfo.removeAll()
+        self.metadatas = nil
+        self.metadatas = getMediaMetadatas(account: account)
+        let ext = ".preview.ico"
+        let manager = FileManager.default
+        let resourceKeys = Set<URLResourceKey>([.nameKey, .pathKey, .fileSizeKey, .creationDateKey])
+        struct FileInfo {
+            var path: URL
+            var ocIdEtag: String
+            var date: Date
+            var fileSize: Int
+            var width: Int
+            var height: Int
+        }
+        var files: [FileInfo] = []
+        let startDate = Date()
+
+        if let metadatas = metadatas {
+            metadatas.forEach { metadata in
+                metadatasInfo[metadata.ocId] = metadataInfo(etag: metadata.etag, date: metadata.date, width: metadata.width, height: metadata.height)
+            }
+        }
+
+        if let enumerator = manager.enumerator(at: URL(fileURLWithPath: NCUtilityFileSystem().directoryProviderStorage), includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) {
+            for case let fileURL as URL in enumerator where fileURL.lastPathComponent.hasSuffix(ext) {
+                let fileName = fileURL.lastPathComponent
+                let ocId = fileURL.deletingLastPathComponent().lastPathComponent
+                guard let resourceValues = try? fileURL.resourceValues(forKeys: resourceKeys),
+                      let fileSize = resourceValues.fileSize,
+                      fileSize > 0 else { continue }
+                let width = metadatasInfo[ocId]?.width ?? 0
+                let height = metadatasInfo[ocId]?.height ?? 0
+                if withCacheSize {
+                    if let date = metadatasInfo[ocId]?.date,
+                       let etag = metadatasInfo[ocId]?.etag,
+                       fileName == etag + ext {
+                        files.append(FileInfo(path: fileURL, ocIdEtag: ocId + etag, date: date as Date, fileSize: fileSize, width: width, height: height))
+                    } else {
+                        let etag = fileName.replacingOccurrences(of: ".preview.ico", with: "")
+                        files.append(FileInfo(path: fileURL, ocIdEtag: ocId + etag, date: Date.distantPast, fileSize: fileSize, width: width, height: height))
+                    }
+                } else if let date = metadatasInfo[ocId]?.date, let etag = metadatasInfo[ocId]?.etag, fileName == etag + ext {
+                    files.append(FileInfo(path: fileURL, ocIdEtag: ocId + etag, date: date as Date, fileSize: fileSize, width: width, height: height))
+                } else {
+                    print("Nothing")
+                }
+            }
+        }
+
+        files.sort(by: { $0.date > $1.date })
+        if let firstDate = files.first?.date, let lastDate = files.last?.date {
+            print("First date: \(firstDate)")
+            print("Last date: \(lastDate)")
+        }
+
+        cacheImage.removeAllValues()
+        cacheSize.removeAllValues()
+        var counter: Int = 0
+        for file in files {
+            if !withCacheSize, counter > limit {
+                break
+            }
+            autoreleasepool {
+                if let image = UIImage(contentsOfFile: file.path.path) {
+                    if counter < limit {
+                        cacheImage.setValue(imageInfo(image: image, size: image.size, date: file.date), forKey: file.ocIdEtag)
+                        totalSize = totalSize + Int64(file.fileSize)
+                    }
+                    if file.width == 0, file.height == 0 {
+                        cacheSize.setValue(image.size, forKey: file.ocIdEtag)
+                    }
+                }
+            }
+            counter += 1
+        }
+
+        let diffDate = Date().timeIntervalSinceReferenceDate - startDate.timeIntervalSinceReferenceDate
+        NextcloudKit.shared.nkCommonInstance.writeLog("--------- ThumbnailLRUCache image process ---------")
+        NextcloudKit.shared.nkCommonInstance.writeLog("Counter cache image: \(cacheImage.count)")
+        NextcloudKit.shared.nkCommonInstance.writeLog("Counter cache size: \(cacheSize.count)")
+        NextcloudKit.shared.nkCommonInstance.writeLog("Total size images process: " + NCUtilityFileSystem().transformedSize(totalSize))
+        NextcloudKit.shared.nkCommonInstance.writeLog("Time process: \(diffDate)")
+        NextcloudKit.shared.nkCommonInstance.writeLog("--------- ThumbnailLRUCache image process ---------")
+
+        createMediaCacheInProgress = false
+        NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterCreateMediaCacheEnded)
+    }
+
+    func calculateMaxImages(percentage: Double, imageSizeKB: Double) -> Int {
+        let totalRamBytes = Double(ProcessInfo.processInfo.physicalMemory)
+        let cacheSizeBytes = totalRamBytes * (percentage / 100.0)
+        let imageSizeBytes = imageSizeKB * 1024
+        let maxImages = Int(cacheSizeBytes / imageSizeBytes)
+
+        return maxImages
+    }
+
+    func getMediaMetadatas(account: String, predicate: NSPredicate? = nil) -> ThreadSafeArray<tableMetadata>? {
+        guard let tableAccount = NCManageDatabase.shared.getTableAccount(predicate: NSPredicate(format: "account == %@", account)) else { return nil }
+        let startServerUrl = NCUtilityFileSystem().getHomeServer(urlBase: tableAccount.urlBase, userId: tableAccount.userId) + tableAccount.mediaPath
+        let predicateBoth = NSPredicate(format: showBothPredicateMediaString, account, startServerUrl)
+        return NCManageDatabase.shared.getMediaMetadatas(predicate: predicate ?? predicateBoth, sorted: "date")
+    }
+    func allowExtensions(ext: String) -> Bool {
+        return allowExtensions.contains(ext)
+    }
+
+    func addImageCache(ocId: String, etag: String, data: Data, ext: String, cost: Int) {
+        guard allowExtensions.contains(ext),
+              let image = UIImage(data: data) else { return }
+
+        cache.setValue(image, forKey: ocId + etag + ext, cost: cost)
+    }
+
+    func addImageCache(ocId: String, etag: String, image: UIImage, ext: String, cost: Int) {
+        guard allowExtensions.contains(ext) else { return }
+
+        cache.setValue(image, forKey: ocId + etag + ext, cost: cost)
     }
 
     func addImageCache(image: UIImage, key: String) {
@@ -127,31 +273,35 @@ final class NCImageCache: @unchecked Sendable {
     // MARK: -
 
     func getImageFile(colors: [UIColor] = [NCBrandColor.shared.iconImageColor2]) -> UIImage {
-        utility.loadImage(named: "doc", colors: colors)
+        return utility.loadImage(named: "file", colors: colors, size: 24)
     }
 
-    func getImageShared(colors: [UIColor] = NCBrandColor.shared.iconImageMultiColors) -> UIImage {
-        utility.loadImage(named: "person.fill.badge.plus", colors: colors)
+    func getImageShared(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
+        return utility.loadImage(named: "share", colors: colors, size: 24)
     }
 
-    func getImageCanShare(colors: [UIColor] = NCBrandColor.shared.iconImageMultiColors) -> UIImage {
-        utility.loadImage(named: "person.fill.badge.plus", colors: colors)
+    func getImageCanShare(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
+        return utility.loadImage(named: "share", colors: colors, size: 24)
     }
 
     func getImageShareByLink(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
-        utility.loadImage(named: "link", colors: colors)
+        return utility.loadImage(named: "share", colors: colors, size: 24)
+    }
+
+    func getImageSharedWithMe(colors: [UIColor] = [NCBrandColor.shared.iconSystemGrayColor]) -> UIImage {
+        return utility.loadImage(named: "cloudUpload", colors: [NCBrandColor.shared.nmcIconSharedWithMe], size: 24)
     }
 
     func getImageFavorite(colors: [UIColor] = [NCBrandColor.shared.yellowFavorite]) -> UIImage {
-        utility.loadImage(named: "star.fill", colors: colors)
+        return utility.loadImage(named: "star.fill", colors: colors, size: 24)
     }
 
     func getImageOfflineFlag(colors: [UIColor] = [.systemGreen]) -> UIImage {
-        utility.loadImage(named: "arrow.down.circle.fill", colors: colors)
+        return utility.loadImage(named: "arrow.down.circle.fill", colors: colors, size: 24)
     }
 
     func getImageLocal(colors: [UIColor] = [.systemGreen]) -> UIImage {
-        utility.loadImage(named: "checkmark.circle.fill", colors: colors)
+        return utility.loadImage(named: "checkmark.circle.fill", colors: colors, size: 24)
     }
 
     func getImageCheckedYes(color: UIColor) -> UIImage? {
@@ -166,45 +316,108 @@ final class NCImageCache: @unchecked Sendable {
         return UIImage(systemName: "circle", withConfiguration: config)
     }
 
+    func getImageCheckedYes(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
+        return UIImage(named: "checkedYes")!
+    }
+
+    func getImageCheckedNo(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
+        return utility.loadImage(named: "circle", colors: colors, size: 24)
+    }
+
     func getImageButtonMore(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
-        utility.loadImage(named: "ellipsis", colors: colors)
+        return UIImage(named: "more")!.image(color: .systemGray, size: 24)
     }
 
     func getImageButtonStop(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
-        utility.loadImage(named: "stop.circle", colors: colors)
+        return utility.loadImage(named: "stop.circle", colors: colors)
     }
 
     func getImageButtonMoreLock(colors: [UIColor] = [NCBrandColor.shared.iconImageColor]) -> UIImage {
-        utility.loadImage(named: "lock.fill", colors: colors)
+        return utility.loadImage(named: "lock.fill", colors: colors)
     }
 
-    func getFolder(account: String) -> UIImage {
-        UIImage(named: "folder")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolder() -> UIImage {
+        return UIImage(named: "folder")!
     }
 
-    func getFolderEncrypted(account: String) -> UIImage {
-        UIImage(named: "folderEncrypted")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderEncrypted() -> UIImage {
+        return UIImage(named: "folderEncrypted")!
     }
 
-    func getFolderSharedWithMe(account: String) -> UIImage {
-        UIImage(named: "folder_shared_with_me")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderSharedWithMe() -> UIImage {
+        return UIImage(named: "folder_shared_with_me")!
     }
 
-    func getFolderPublic(account: String) -> UIImage {
-        UIImage(named: "folder_public")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderPublic() -> UIImage {
+        return UIImage(named: "folder_public")!
     }
 
-    func getFolderGroup(account: String) -> UIImage {
-        UIImage(named: "folder_group")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderGroup() -> UIImage {
+        return UIImage(named: "folder_group")!
     }
 
-    func getFolderExternal(account: String) -> UIImage {
-        UIImage(named: "folder_external")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderExternal() -> UIImage {
+        return UIImage(named: "folder_external")!
     }
 
-    func getFolderAutomaticUpload(account: String) -> UIImage {
-        UIImage(named: "folderAutomaticUpload")!.image(color: NCBrandColor.shared.getElement(account: account))
+    func getFolderAutomaticUpload() -> UIImage {
+        return UIImage(named: "folderAutomaticUpload")!
     }
+
+//    func createImagesCache() {
+//        let utility = NCUtility()
+//
+//        images.file = UIImage(named: "file")!
+//
+//        images.shared = UIImage(named: "share")!.image(color: NCBrandColor.shared.iconImageColor, size: 24)//50)
+//        images.canShare = UIImage(named: "share")!.image(color: NCBrandColor.shared.iconImageColor, size: 24)//50)
+//        images.shareByLink = UIImage(named: "sharebylink")!.image(color: NCBrandColor.shared.iconImageColor, size: 24)//50)
+//        images.sharedWithMe = UIImage.init(named: "cloudUpload")!.image(color: NCBrandColor.shared.nmcIconSharedWithMe, size: 24)//50)
+//
+////        images.favorite = utility.loadImage(named: "star.fill", colors: [NCBrandColor.shared.yellowFavorite])
+//        images.comment = UIImage(named: "comment")!.image(color: NCBrandColor.shared.iconImageColor, size: 24)//50)
+//        images.livePhoto = utility.loadImage(named: "livephoto", colors: [.label])
+//        images.offlineFlag = utility.loadImage(named: "arrow.down.circle.fill", colors: [.systemGreen], size: 24)
+//        images.local = utility.loadImage(named: "checkmark.circle.fill", colors: [.systemGreen], size: 24)
+//
+//        images.checkedYes = UIImage(named: "checkedYes")!
+//        images.checkedNo = utility.loadImage(named: "circle", colors: [NCBrandColor.shared.iconImageColor], size: 24)
+//
+//        images.buttonMore = UIImage(named: "more")!.image(color: NCBrandColor.shared.iconImageColor, size: 24)//50)
+//        images.buttonStop = utility.loadImage(named: "stop.circle", colors: [NCBrandColor.shared.iconImageColor], size: 24)
+//        images.buttonMoreLock = utility.loadImage(named: "lock.fill", colors: [NCBrandColor.shared.iconImageColor], size: 24)
+//        images.buttonRestore = UIImage(named: "restore")!.image(color: NCBrandColor.shared.iconImageColor, size: 24)//50)
+//        images.buttonTrash = UIImage(named: "trashIcon")!.image(color: NCBrandColor.shared.iconImageColor, size: 24)//50)
+//
+//        createImagesBrandCache()
+//    }
+//
+//    func createImagesBrandCache() {
+//
+//        let brandElement = NCBrandColor.shared.brandElement
+//        guard brandElement != self.brandElementColor else { return }
+//        self.brandElementColor = brandElement
+//
+//        let folderWidth: CGFloat = UIScreen.main.bounds.width / 3
+//        images.folderEncrypted = UIImage(named: "folderEncrypted")!
+//        images.folderSharedWithMe = UIImage(named: "folder-share")!
+//        images.folderPublic = UIImage(named: "folder-share")!
+//        images.folderGroup = UIImage(named: "folder_group")!
+//        images.folderExternal = UIImage(named: "folder_external")!
+//        images.folderAutomaticUpload = UIImage(named: "folder-photo")!
+//        images.folder = UIImage(named: "folder_nmcloud")!
+//
+//        images.iconContacts = UIImage(named: "icon-contacts")!.image(color: brandElement, size: folderWidth)
+//        images.iconTalk = UIImage(named: "icon-talk")!.image(color: brandElement, size: folderWidth)
+//        images.iconCalendar = UIImage(named: "icon-calendar")!.image(color: brandElement, size: folderWidth)
+//        images.iconDeck = UIImage(named: "icon-deck")!.image(color: brandElement, size: folderWidth)
+//        images.iconMail = UIImage(named: "icon-mail")!.image(color: brandElement, size: folderWidth)
+//        images.iconConfirm = UIImage(named: "icon-confirm")!.image(color: brandElement, size: folderWidth)
+//        images.iconPages = UIImage(named: "icon-pages")!.image(color: brandElement, size: folderWidth)
+////        images.iconFile = UIImage(named: "icon-file")!.image(color: brandElement, size: folderWidth)
+//
+//        NotificationCenter.default.postOnMainThread(name: NCGlobal.shared.notificationCenterChangeTheming)
+//    }
 }
 
 private actor MediaWindowCache {
