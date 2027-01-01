@@ -77,6 +77,14 @@ class NCMediaCell: UICollectionViewCell {
         layoutAttributes
     }
 
+    func initCell() {
+        imageStatus.image = nil
+        image.image = nil
+        imageSelect.image = NCImageCache.shared.getImageCheckedYes()
+        imageSelect.isHidden = true
+        isShowingSelection = false
+    }
+
     func selected(_ status: Bool, color: UIColor) {
         // Nothing to hide in a cell that never showed a selection: the veil is not even made.
         guard status || isShowingSelection else {
