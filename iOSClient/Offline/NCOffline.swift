@@ -15,7 +15,7 @@ class NCOffline: NCCollectionViewCommon {
         layoutKey = NCGlobal.shared.layoutViewOffline
         enableSearchBar = false
         headerRichWorkspaceDisable = true
-        emptyImageName = "arrow.down.circle.dotted"
+        emptyImageName = "cloudDownload"
         emptyTitle = "_files_no_files_"
         emptyDescription = "_tutorial_offline_view_"
         emptyDataPortaitOffset = 30
@@ -28,8 +28,10 @@ class NCOffline: NCCollectionViewCommon {
         super.viewWillAppear(animated)
 
         Task {
+//            await self.reloadDataSource()
             await getServerData()
         }
+        AnalyticsHelper.shared.trackEvent(eventName: .SCREEN_EVENT__OFFLINE_FILES)
     }
 
     // MARK: - DataSource
@@ -62,6 +64,8 @@ class NCOffline: NCCollectionViewCommon {
                                                      layoutForView: layoutForView,
                                                      account: session.account)
         await super.reloadDataSource()
+
+//        cachingAsync(metadatas: metadatas)
     }
 
     override func getServerData(forced: Bool = false) async {

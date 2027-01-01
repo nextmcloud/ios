@@ -9,11 +9,21 @@ import LucidBanner
 
 extension NCCollectionViewCommon: NCCollectionViewCommonSelectTabBarDelegate {
     func selectAll() {
-        if !fileSelect.isEmpty, self.dataSource.getMetadatas().count == fileSelect.count {
+        // Build the list of selectable ocIds excluding E2EE directories
+        let selectableOcIds: [String] = self.dataSource.getMetadatas()
+            .filter { metadata in
+                // Exclude E2EE directories from selection
+                !(metadata.isDirectory && metadata.e2eEncrypted)
+            }
+            .compactMap { $0.ocId }
+
+        // Toggle selection: if everything selectable is already selected, clear; otherwise select all eligible items
+        if !fileSelect.isEmpty, Set(fileSelect) == Set(selectableOcIds) {
             fileSelect = []
         } else {
-            fileSelect = self.dataSource.getMetadatas().compactMap({ $0.ocId })
+            fileSelect = selectableOcIds
         }
+
         tabBarSelect?.update(fileSelect: fileSelect, metadatas: getSelectedMetadatas(), userId: session.userId)
         self.collectionView.reloadData()
     }
@@ -127,7 +137,6 @@ extension NCCollectionViewCommon: NCCollectionViewCommonSelectTabBarDelegate {
                     await self.networking.deleteCache(metadatas) { progress in
                         banner?.update(payload: LucidBannerPayload.Update(progress: progress), for: token)
                     }
-                    // Also removes the HUD if it is still queued.
                     banner?.dismiss(for: token)
                 } else {
                     await self.networking.deleteCache(metadatas)
@@ -155,7 +164,6 @@ extension NCCollectionViewCommon: NCCollectionViewCommonSelectTabBarDelegate {
             await NCCreate().createActivityViewController(
                 selectedMetadata: metadatas,
                 controller: self.controller,
-                presentViewController: self,
                 sender: nil)
         }
     }
@@ -220,12 +228,16 @@ extension NCCollectionViewCommon: NCCollectionViewCommonSelectTabBarDelegate {
         searchController(enabled: !editMode)
 
         // (+)
-        mainNavigationController?.menuPlus?.updatePlusButtonVisibility()
+        if editMode {
+            mainNavigationController?.menuPlus?.hiddenPlusButton(true)
+        } else {
+            mainNavigationController?.menuPlus?.updatePlusButtonVisibility()
+        }
 
         if editMode {
             navigationItem.leftBarButtonItems = nil
         } else {
-            await (self.navigationController as? NCMainNavigationController)?.setNavigationLeftItems()
+//            await (self.navigationController as? NCMainNavigationController)?.setNavigationLeftItems()
         }
         await (self.navigationController as? NCMainNavigationController)?.setNavigationRightItems()
 
