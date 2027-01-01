@@ -20,9 +20,18 @@ class NCShareDateCell: UITableViewCell {
         picker.datePickerMode = .date
         picker.minimumDate = Calendar.current.date(byAdding: .day, value: 1, to: Date())
         picker.preferredDatePickerStyle = .wheels
+        // Get the app's language (first language in the preferred languages array)
+        let appLanguage = Locale.preferredLanguages.first?.prefix(2) ?? "en"
+
+        // Set the locale of the picker to the app's language
+        picker.locale = Locale(identifier: "\(appLanguage)_\(appLanguage.uppercased())")
+
+        // Handle date changes
+//        picker.addTarget(self, action: #selector(dateChanged(_:)), for: .valueChanged)
+
         picker.action(for: .valueChanged) { datePicker in
             guard let datePicker = datePicker as? UIDatePicker else { return }
-            self.detailTextLabel?.text = DateFormatter.shareExpDate.string(from: Self.expirationDay(from: datePicker.date))
+            self.detailTextLabel?.text = DateFormatter.formattedExpiryDate(Self.expirationDay(from: datePicker.date))
         }
         accessoryView = textField
 
@@ -44,7 +53,7 @@ class NCShareDateCell: UITableViewCell {
         textField.inputView = picker
 
         if let expDate = share.expirationDate {
-            detailTextLabel?.text = DateFormatter.shareExpDate.string(from: expDate as Date)
+            detailTextLabel?.text = DateFormatter.formattedExpiryDate(expDate as Date) //DateFormatter.shareExpDate.string(from: expDate as Date)
         }
     }
 
